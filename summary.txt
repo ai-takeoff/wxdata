@@ -1,0 +1,6 @@
+run: 92 (schedule)  2026-12-05T19:05Z
+pipeline: success  deploy: success/skipped
+data size: 353M
+166M	/home/runner/work/wxdata/wxdata/state/data/gfs/2026120512
+58M	/home/runner/work/wxdata/wxdata/state/data/rap/2026120518
+130M	/home/runner/work/wxdata/wxdata/state/data/rrfs/2026120512
