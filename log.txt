@@ -1,0 +1,186 @@
+2026-12-12 09:23:24,235 INFO process: rrfs 2026121206 f000 done in 5.5s
+2026-12-12 09:23:25,896 WARNING process: rrfs 2026121206 f001: precip unavailable (APCP: no accumulation ending at f001)
+2026-12-12 09:23:28,769 INFO process: rrfs 2026121206 f001 done in 4.5s
+2026-12-12 09:23:30,332 WARNING process: rrfs 2026121206 f002: precip unavailable (APCP: no accumulation ending at f002)
+2026-12-12 09:23:32,870 INFO process: rrfs 2026121206 f002 done in 4.0s
+2026-12-12 09:23:34,429 WARNING process: rrfs 2026121206 f003: precip unavailable (APCP: no accumulation ending at f003)
+2026-12-12 09:23:36,979 INFO process: rrfs 2026121206 f003 done in 4.0s
+2026-12-12 09:23:38,574 WARNING process: rrfs 2026121206 f004: precip unavailable (APCP: no accumulation ending at f004)
+2026-12-12 09:23:41,139 INFO process: rrfs 2026121206 f004 done in 4.1s
+2026-12-12 09:23:42,837 WARNING process: rrfs 2026121206 f005: precip unavailable (APCP: no accumulation ending at f005)
+2026-12-12 09:23:45,361 INFO process: rrfs 2026121206 f005 done in 4.1s
+2026-12-12 09:23:46,990 WARNING process: rrfs 2026121206 f006: precip unavailable (APCP: no accumulation ending at f006)
+2026-12-12 09:23:49,580 INFO process: rrfs 2026121206 f006 done in 4.2s
+2026-12-12 09:23:51,157 WARNING process: rrfs 2026121206 f007: precip unavailable (APCP: no accumulation ending at f007)
+2026-12-12 09:23:53,740 INFO process: rrfs 2026121206 f007 done in 4.1s
+2026-12-12 09:23:55,305 WARNING process: rrfs 2026121206 f008: precip unavailable (APCP: no accumulation ending at f008)
+2026-12-12 09:23:57,912 INFO process: rrfs 2026121206 f008 done in 4.1s
+2026-12-12 09:23:59,569 WARNING process: rrfs 2026121206 f009: precip unavailable (APCP: no accumulation ending at f009)
+2026-12-12 09:24:02,095 INFO process: rrfs 2026121206 f009 done in 4.1s
+2026-12-12 09:24:03,675 WARNING process: rrfs 2026121206 f010: precip unavailable (APCP: no accumulation ending at f010)
+2026-12-12 09:24:06,243 INFO process: rrfs 2026121206 f010 done in 4.1s
+2026-12-12 09:24:07,847 WARNING process: rrfs 2026121206 f011: precip unavailable (APCP: no accumulation ending at f011)
+2026-12-12 09:24:10,450 INFO process: rrfs 2026121206 f011 done in 4.1s
+2026-12-12 09:24:12,003 WARNING process: rrfs 2026121206 f012: precip unavailable (APCP: no accumulation ending at f012)
+2026-12-12 09:24:14,650 INFO process: rrfs 2026121206 f012 done in 4.1s
+2026-12-12 09:24:16,282 WARNING process: rrfs 2026121206 f013: precip unavailable (APCP: no accumulation ending at f013)
+2026-12-12 09:24:18,910 INFO process: rrfs 2026121206 f013 done in 4.2s
+2026-12-12 09:24:20,370 WARNING process: rrfs 2026121206 f014: precip unavailable (APCP: no accumulation ending at f014)
+2026-12-12 09:24:23,064 INFO process: rrfs 2026121206 f014 done in 4.1s
+2026-12-12 09:24:24,598 WARNING process: rrfs 2026121206 f015: precip unavailable (APCP: no accumulation ending at f015)
+2026-12-12 09:24:27,231 INFO process: rrfs 2026121206 f015 done in 4.1s
+2026-12-12 09:24:28,780 WARNING process: rrfs 2026121206 f016: precip unavailable (APCP: no accumulation ending at f016)
+2026-12-12 09:24:31,461 INFO process: rrfs 2026121206 f016 done in 4.2s
+2026-12-12 09:24:33,052 WARNING process: rrfs 2026121206 f017: precip unavailable (APCP: no accumulation ending at f017)
+2026-12-12 09:24:35,675 INFO process: rrfs 2026121206 f017 done in 4.1s
+2026-12-12 09:24:37,270 WARNING process: rrfs 2026121206 f018: precip unavailable (APCP: no accumulation ending at f018)
+2026-12-12 09:24:39,883 INFO process: rrfs 2026121206 f018 done in 4.1s
+2026-12-12 09:24:41,453 WARNING process: rrfs 2026121206 f019: precip unavailable (APCP: no accumulation ending at f019)
+2026-12-12 09:24:44,013 INFO process: rrfs 2026121206 f019 done in 4.0s
+2026-12-12 09:24:45,615 WARNING process: rrfs 2026121206 f020: precip unavailable (APCP: no accumulation ending at f020)
+2026-12-12 09:24:48,145 INFO process: rrfs 2026121206 f020 done in 4.1s
+2026-12-12 09:24:49,704 WARNING process: rrfs 2026121206 f021: precip unavailable (APCP: no accumulation ending at f021)
+2026-12-12 09:24:52,271 INFO process: rrfs 2026121206 f021 done in 4.1s
+2026-12-12 09:24:53,895 WARNING process: rrfs 2026121206 f022: precip unavailable (APCP: no accumulation ending at f022)
+2026-12-12 09:24:56,445 INFO process: rrfs 2026121206 f022 done in 4.1s
+2026-12-12 09:24:57,995 WARNING process: rrfs 2026121206 f023: precip unavailable (APCP: no accumulation ending at f023)
+2026-12-12 09:25:00,500 INFO process: rrfs 2026121206 f023 done in 4.0s
+2026-12-12 09:25:02,090 WARNING process: rrfs 2026121206 f024: precip unavailable (APCP: no accumulation ending at f024)
+2026-12-12 09:25:04,555 INFO process: rrfs 2026121206 f024 done in 4.0s
+2026-12-12 09:25:06,112 WARNING process: rrfs 2026121206 f027: precip unavailable (APCP: no accumulation ending at f027)
+2026-12-12 09:25:08,570 INFO process: rrfs 2026121206 f027 done in 4.0s
+2026-12-12 09:25:10,442 WARNING process: rrfs 2026121206 f030: precip unavailable (APCP: no accumulation ending at f030)
+2026-12-12 09:25:12,923 INFO process: rrfs 2026121206 f030 done in 4.1s
+2026-12-12 09:25:14,702 WARNING process: rrfs 2026121206 f033: precip unavailable (APCP: no accumulation ending at f033)
+2026-12-12 09:25:17,141 INFO process: rrfs 2026121206 f033 done in 4.1s
+2026-12-12 09:25:18,773 WARNING process: rrfs 2026121206 f036: precip unavailable (APCP: no accumulation ending at f036)
+2026-12-12 09:25:21,361 INFO process: rrfs 2026121206 f036 done in 4.2s
+2026-12-12 09:25:22,914 WARNING process: rrfs 2026121206 f039: precip unavailable (APCP: no accumulation ending at f039)
+2026-12-12 09:25:25,421 INFO process: rrfs 2026121206 f039 done in 4.0s
+2026-12-12 09:25:27,091 WARNING process: rrfs 2026121206 f042: precip unavailable (APCP: no accumulation ending at f042)
+2026-12-12 09:25:29,581 INFO process: rrfs 2026121206 f042 done in 4.1s
+2026-12-12 09:25:31,205 WARNING process: rrfs 2026121206 f045: precip unavailable (APCP: no accumulation ending at f045)
+2026-12-12 09:25:33,615 INFO process: rrfs 2026121206 f045 done in 4.0s
+2026-12-12 09:25:35,207 WARNING process: rrfs 2026121206 f048: precip unavailable (APCP: no accumulation ending at f048)
+2026-12-12 09:25:37,681 INFO process: rrfs 2026121206 f048 done in 4.0s
+2026-12-12 09:25:39,225 WARNING process: rrfs 2026121206 f051: precip unavailable (APCP: no accumulation ending at f051)
+2026-12-12 09:25:41,641 INFO process: rrfs 2026121206 f051 done in 3.9s
+2026-12-12 09:25:43,218 WARNING process: rrfs 2026121206 f054: precip unavailable (APCP: no accumulation ending at f054)
+2026-12-12 09:25:45,591 INFO process: rrfs 2026121206 f054 done in 3.9s
+2026-12-12 09:25:47,097 WARNING process: rrfs 2026121206 f057: precip unavailable (APCP: no accumulation ending at f057)
+2026-12-12 09:25:49,492 INFO process: rrfs 2026121206 f057 done in 3.8s
+2026-12-12 09:25:50,971 WARNING process: rrfs 2026121206 f060: precip unavailable (APCP: no accumulation ending at f060)
+2026-12-12 09:25:53,381 INFO process: rrfs 2026121206 f060 done in 3.8s
+2026-12-12 09:25:54,973 WARNING process: rrfs 2026121206 f063: precip unavailable (APCP: no accumulation ending at f063)
+2026-12-12 09:25:57,291 INFO process: rrfs 2026121206 f063 done in 3.8s
+2026-12-12 09:25:58,880 WARNING process: rrfs 2026121206 f066: precip unavailable (APCP: no accumulation ending at f066)
+2026-12-12 09:26:01,291 INFO process: rrfs 2026121206 f066 done in 3.9s
+2026-12-12 09:26:02,862 WARNING process: rrfs 2026121206 f069: precip unavailable (APCP: no accumulation ending at f069)
+2026-12-12 09:26:05,164 INFO process: rrfs 2026121206 f069 done in 3.8s
+2026-12-12 09:26:06,717 WARNING process: rrfs 2026121206 f072: precip unavailable (APCP: no accumulation ending at f072)
+2026-12-12 09:26:09,051 INFO process: rrfs 2026121206 f072 done in 3.8s
+2026-12-12 09:26:10,642 WARNING process: rrfs 2026121206 f075: precip unavailable (APCP: no accumulation ending at f075)
+2026-12-12 09:26:12,915 INFO process: rrfs 2026121206 f075 done in 3.8s
+2026-12-12 09:26:14,408 WARNING process: rrfs 2026121206 f078: precip unavailable (APCP: no accumulation ending at f078)
+2026-12-12 09:26:16,701 INFO process: rrfs 2026121206 f078 done in 3.7s
+2026-12-12 09:26:18,266 WARNING process: rrfs 2026121206 f081: precip unavailable (APCP: no accumulation ending at f081)
+2026-12-12 09:26:20,621 INFO process: rrfs 2026121206 f081 done in 3.9s
+2026-12-12 09:26:22,169 WARNING process: rrfs 2026121206 f084: precip unavailable (APCP: no accumulation ending at f084)
+2026-12-12 09:26:24,562 INFO process: rrfs 2026121206 f084 done in 3.9s
+2026-12-12 09:26:57,216 INFO process: rap 2026121208 f000 done in 5.4s
+2026-12-12 09:27:02,326 INFO process: rap 2026121208 f001 done in 5.1s
+2026-12-12 09:27:07,366 INFO process: rap 2026121208 f002 done in 5.0s
+2026-12-12 09:27:12,612 INFO process: rap 2026121208 f003 done in 5.2s
+2026-12-12 09:27:17,757 INFO process: rap 2026121208 f004 done in 5.1s
+2026-12-12 09:27:22,768 INFO process: rap 2026121208 f005 done in 5.0s
+2026-12-12 09:27:27,982 INFO process: rap 2026121208 f006 done in 5.2s
+2026-12-12 09:27:33,062 INFO process: rap 2026121208 f007 done in 5.0s
+2026-12-12 09:27:38,142 INFO process: rap 2026121208 f008 done in 5.0s
+2026-12-12 09:27:43,242 INFO process: rap 2026121208 f009 done in 5.0s
+2026-12-12 09:27:48,392 INFO process: rap 2026121208 f010 done in 5.1s
+2026-12-12 09:27:53,562 INFO process: rap 2026121208 f011 done in 5.1s
+2026-12-12 09:27:58,942 INFO process: rap 2026121208 f012 done in 5.3s
+2026-12-12 09:28:04,092 INFO process: rap 2026121208 f013 done in 5.1s
+2026-12-12 09:28:09,313 INFO process: rap 2026121208 f014 done in 5.2s
+2026-12-12 09:28:14,619 INFO process: rap 2026121208 f015 done in 5.3s
+2026-12-12 09:28:19,903 INFO process: rap 2026121208 f016 done in 5.2s
+2026-12-12 09:28:25,033 INFO process: rap 2026121208 f017 done in 5.1s
+2026-12-12 09:28:30,143 INFO process: rap 2026121208 f018 done in 5.1s
+2026-12-12 09:28:35,383 INFO process: rap 2026121208 f019 done in 5.2s
+2026-12-12 09:28:40,633 INFO process: rap 2026121208 f020 done in 5.2s
+2026-12-12 09:28:45,837 INFO process: rap 2026121208 f021 done in 5.1s
+2026-12-12 09:29:14,545 INFO process: gfs 2026121200 f000 done in 3.2s
+2026-12-12 09:29:16,337 INFO process: gfs 2026121200 f003 done in 1.7s
+2026-12-12 09:29:18,180 INFO process: gfs 2026121200 f006 done in 1.8s
+2026-12-12 09:29:19,953 INFO process: gfs 2026121200 f009 done in 1.7s
+2026-12-12 09:29:21,736 INFO process: gfs 2026121200 f012 done in 1.7s
+2026-12-12 09:29:23,587 INFO process: gfs 2026121200 f015 done in 1.8s
+2026-12-12 09:29:25,413 INFO process: gfs 2026121200 f018 done in 1.8s
+2026-12-12 09:29:27,194 INFO process: gfs 2026121200 f021 done in 1.7s
+2026-12-12 09:29:28,957 INFO process: gfs 2026121200 f024 done in 1.7s
+2026-12-12 09:29:30,743 INFO process: gfs 2026121200 f027 done in 1.7s
+2026-12-12 09:29:32,533 INFO process: gfs 2026121200 f030 done in 1.7s
+2026-12-12 09:29:34,306 INFO process: gfs 2026121200 f033 done in 1.7s
+2026-12-12 09:29:36,089 INFO process: gfs 2026121200 f036 done in 1.7s
+2026-12-12 09:29:37,864 INFO process: gfs 2026121200 f039 done in 1.7s
+2026-12-12 09:29:39,645 INFO process: gfs 2026121200 f042 done in 1.7s
+2026-12-12 09:29:41,458 INFO process: gfs 2026121200 f045 done in 1.7s
+2026-12-12 09:29:43,183 INFO process: gfs 2026121200 f048 done in 1.7s
+2026-12-12 09:29:44,934 INFO process: gfs 2026121200 f051 done in 1.7s
+2026-12-12 09:29:46,747 INFO process: gfs 2026121200 f054 done in 1.7s
+2026-12-12 09:29:48,710 INFO process: gfs 2026121200 f057 done in 1.9s
+2026-12-12 09:29:50,801 INFO process: gfs 2026121200 f060 done in 2.0s
+2026-12-12 09:29:52,584 INFO process: gfs 2026121200 f063 done in 1.7s
+2026-12-12 09:29:54,447 INFO process: gfs 2026121200 f066 done in 1.8s
+2026-12-12 09:29:56,184 INFO process: gfs 2026121200 f069 done in 1.7s
+2026-12-12 09:29:57,914 INFO process: gfs 2026121200 f072 done in 1.7s
+2026-12-12 09:29:59,634 INFO process: gfs 2026121200 f075 done in 1.7s
+2026-12-12 09:30:01,264 INFO process: gfs 2026121200 f078 done in 1.6s
+2026-12-12 09:30:02,994 INFO process: gfs 2026121200 f081 done in 1.7s
+2026-12-12 09:30:04,774 INFO process: gfs 2026121200 f084 done in 1.7s
+2026-12-12 09:30:06,490 INFO process: gfs 2026121200 f087 done in 1.6s
+2026-12-12 09:30:08,274 INFO process: gfs 2026121200 f090 done in 1.7s
+2026-12-12 09:30:10,086 INFO process: gfs 2026121200 f093 done in 1.8s
+2026-12-12 09:30:11,799 INFO process: gfs 2026121200 f096 done in 1.7s
+2026-12-12 09:30:13,524 INFO process: gfs 2026121200 f099 done in 1.7s
+2026-12-12 09:30:15,166 INFO process: gfs 2026121200 f102 done in 1.6s
+2026-12-12 09:30:16,889 INFO process: gfs 2026121200 f105 done in 1.7s
+2026-12-12 09:30:18,652 INFO process: gfs 2026121200 f108 done in 1.7s
+2026-12-12 09:30:20,375 INFO process: gfs 2026121200 f111 done in 1.7s
+2026-12-12 09:30:22,377 INFO process: gfs 2026121200 f114 done in 1.9s
+2026-12-12 09:30:24,419 INFO process: gfs 2026121200 f117 done in 2.0s
+2026-12-12 09:30:26,384 INFO process: gfs 2026121200 f120 done in 1.9s
+2026-12-12 09:30:28,185 INFO process: gfs 2026121200 f126 done in 1.7s
+2026-12-12 09:30:29,964 INFO process: gfs 2026121200 f132 done in 1.7s
+2026-12-12 09:30:31,744 INFO process: gfs 2026121200 f138 done in 1.7s
+2026-12-12 09:30:33,484 INFO process: gfs 2026121200 f144 done in 1.7s
+2026-12-12 09:30:35,377 INFO process: gfs 2026121200 f150 done in 1.7s
+2026-12-12 09:30:37,134 INFO process: gfs 2026121200 f156 done in 1.7s
+2026-12-12 09:30:38,854 INFO process: gfs 2026121200 f162 done in 1.7s
+2026-12-12 09:30:40,546 INFO process: gfs 2026121200 f168 done in 1.6s
+2026-12-12 09:30:42,266 INFO process: gfs 2026121200 f174 done in 1.7s
+2026-12-12 09:30:44,006 INFO process: gfs 2026121200 f180 done in 1.7s
+2026-12-12 09:30:45,756 INFO process: gfs 2026121200 f186 done in 1.7s
+2026-12-12 09:30:47,489 INFO process: gfs 2026121200 f192 done in 1.7s
+2026-12-12 09:30:49,246 INFO process: gfs 2026121200 f198 done in 1.7s
+2026-12-12 09:30:50,966 INFO process: gfs 2026121200 f204 done in 1.7s
+2026-12-12 09:30:52,729 INFO process: gfs 2026121200 f210 done in 1.7s
+2026-12-12 09:30:54,716 INFO process: gfs 2026121200 f216 done in 1.9s
+2026-12-12 09:30:56,439 INFO process: gfs 2026121200 f222 done in 1.7s
+2026-12-12 09:30:58,397 INFO process: gfs 2026121200 f228 done in 1.9s
+2026-12-12 09:31:00,289 INFO process: gfs 2026121200 f234 done in 1.8s
+2026-12-12 09:31:02,180 INFO process: gfs 2026121200 f240 done in 1.8s
+2026-12-12 09:31:03,997 INFO process: gfs 2026121200 f252 done in 1.8s
+2026-12-12 09:31:05,768 INFO process: gfs 2026121200 f264 done in 1.7s
+2026-12-12 09:31:07,531 INFO process: gfs 2026121200 f276 done in 1.7s
+2026-12-12 09:31:09,346 INFO process: gfs 2026121200 f288 done in 1.8s
+2026-12-12 09:31:11,037 INFO process: gfs 2026121200 f300 done in 1.6s
+2026-12-12 09:31:12,830 INFO process: gfs 2026121200 f312 done in 1.7s
+2026-12-12 09:31:14,623 INFO process: gfs 2026121200 f324 done in 1.7s
+2026-12-12 09:31:16,456 INFO process: gfs 2026121200 f336 done in 1.8s
+2026-12-12 09:31:18,247 INFO process: gfs 2026121200 f348 done in 1.7s
+2026-12-12 09:31:19,917 INFO process: gfs 2026121200 f360 done in 1.6s
+2026-12-12 09:31:21,627 INFO process: gfs 2026121200 f372 done in 1.7s
+2026-12-12 09:31:23,448 INFO process: gfs 2026121200 f384 done in 1.8s
+2026-12-12 09:31:56,594 INFO process: data size 358.0 MB, changed=True
+CHANGED=true
