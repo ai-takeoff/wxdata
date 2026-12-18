@@ -1034,8 +1034,10 @@ function drawSkewT(hoverY) {
   const { rows, sfc, zs, all } = soundingProfile(hi);
   // temperature axis follows the surface temperature so the profile sits mid-chart
   const span = low ? 60 : 80;
-  const tMax = Math.max(low ? 10 : 20, Math.min(50, Math.ceil(((sfc ? sfc.t : 15) + 14) / 10) * 10));
-  const tMin = tMax - span;
+  // (temperatures drift right with height on a skewed chart, so the surface sits left of centre)
+  const tSfc = sfc ? sfc.t : (rows[0] ? rows[0].t : 10);
+  const tMin = Math.max(-60, Math.min(0, Math.floor((tSfc - (low ? 28 : 38)) / 10) * 10));
+  const tMax = tMin + span;
   const pTop = low ? 500 : 200, pBot = 1050;
   const lp = Math.log;
   const Y = (p) => B0 - (B0 - T0) * (lp(pBot) - lp(p)) / (lp(pBot) - lp(pTop));
@@ -1188,10 +1190,22 @@ function drawSkewT(hoverY) {
   const note = document.getElementById("snote");
   if (note) {
     const bits = [`<b>${fmtZ(validDate(h))}</b> (F${pad(h, 3)}, ${fmtLocal(validDate(h))} local)`];
-    if (isFinite(frz)) bits.push(`freezing level ${Math.round(frz / 100) * 100} ft MSL`);
+    // every 0 °C crossing (a warm layer aloft matters for freezing rain / icing)
+    const cross = [];
+    if (all.length && all[0].t <= 0) cross.push("surface");
+    for (let k = 0; k < all.length - 1; k++) {
+      const a = all[k], b = all[k + 1];
+      if ((a.t > 0) !== (b.t > 0)) {
+        const z = a.z + (b.z - a.z) * (0 - a.t) / (b.t - a.t);
+        cross.push(`${(Math.round(z * FT_PER_M / 100) * 100).toLocaleString()} ft`);
+      }
+    }
+    if (cross.length) bits.push(`0 °C at ${cross.join(", ")} MSL` + (cross.length > 1 && all[0].t <= 0 ? " (warm layer aloft)" : ""));
+    else if (isFinite(frz)) bits.push(`freezing level ${Math.round(frz / 100) * 100} ft MSL`);
     if (parcel) {
       if (isFinite(parcel.lclAgl)) bits.push(`LCL ${Math.max(0, Math.round(parcel.lclAgl / 100) * 100)} ft AGL`);
-      bits.push(`surface CAPE ${Math.round(parcel.cape / 10) * 10} J/kg` + (parcel.cin < -10 ? `, CIN ${Math.round(parcel.cin / 10) * 10}` : ""));
+      bits.push(parcel.cape < 10 ? "no surface-based instability"
+        : `surface CAPE ${Math.round(parcel.cape / 10) * 10} J/kg` + (parcel.cin < -10 ? `, CIN ${Math.max(-999, Math.round(parcel.cin / 10) * 10)}` : ""));
     }
     note.innerHTML = bits.join(" · ") +
       `<div class="legend-row"><span style="color:#dc2626">━ temperature</span><span style="color:#16a34a">━ dewpoint</span>` +
