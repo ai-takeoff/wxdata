@@ -2,8 +2,13 @@ name: Update forecast data
 
 on:
   schedule:
-    - cron: "7,37 * * * *"        # every 30 minutes (odd minutes avoid the top-of-hour rush)
-  workflow_dispatch:               # "Run workflow" button
+    - cron: "7,37 * * * *"        # backstop: GitHub often delays these by hours, so runs also chain themselves
+  workflow_dispatch:               # "Run workflow" button, and the self-chaining below
+    inputs:
+      chained:
+        description: "Started by the previous run (waits a few minutes first)"
+        required: false
+        default: "false"
   push:
     branches: [main]
     paths: ["site/**", "pipeline/**", ".github/workflows/**"]
@@ -21,11 +26,15 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
     steps:
+      - name: Pace chained runs
+        if: github.event_name == 'workflow_dispatch' && inputs.chained == 'true'
+        run: sleep 480
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -116,3 +125,11 @@ jobs:
           if [ "$(date -u +%H)" = "03" ] && [ "$(date -u +%M)" -lt 30 ]; then
             gh api -X PUT "repos/${{ github.repository }}/actions/workflows/update.yml/enable" || true
           fi
+
+      - name: Start the next run
+        # Each run queues the next one, giving an update about every 12-15 minutes.
+        # GitHub keeps at most one run waiting, so chains can't pile up.
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --repo "${{ github.repository }}" -f chained=true || true

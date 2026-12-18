@@ -642,11 +642,30 @@ function fmtRun(rid, complete, nav, n) {
   return `${pad(d.getUTCHours())}Z ${DAYS[d.getUTCDay()]} ${pad(d.getUTCDate())} ${MONS[d.getUTCMonth()]}` +
     (complete ? "" : `  (${nav}/${n} hrs)`);
 }
+// When the shown run is still arriving, say how far it reaches and offer the full previous run.
+function updateRunNote() {
+  const el = $("runnote"), meta = S.meta;
+  if (!meta || meta.complete || !meta.available.length) { el.hidden = true; return; }
+  const last = validDate(Math.max(...meta.available));
+  const prev = S.index.models[S.model].runs.find((r) => r.run < S.run && r.complete);
+  let html = `${pad(+S.run.slice(8, 10))}Z run still arriving: out to ${fmtZ(last)} so far`;
+  if (prev) {
+    const pInit = Date.UTC(+prev.run.slice(0, 4), +prev.run.slice(4, 6) - 1, +prev.run.slice(6, 8), +prev.run.slice(8, 10));
+    const pEnd = new Date(pInit + Math.max(...prev.available) * 3600e3);
+    html += ` · <button id="useprev">Show ${pad(+prev.run.slice(8, 10))}Z run (to ${fmtZ(pEnd)})</button>`;
+  }
+  el.innerHTML = html;
+  el.hidden = false;
+  const b = document.getElementById("useprev");
+  if (b) b.onclick = () => selectRun(prev.run, curHour() != null ? validDate(curHour()).getTime() : null);
+}
+
 function updateValid() {
   const h = curHour();
   if (h == null) { $("valid").textContent = ""; return; }
   const d = validDate(h);
   $("valid").innerHTML = `F${pad(h, 3)} · ${fmtZ(d)} <small>(${fmtLocal(d)} local)</small>`;
+  updateRunNote();
   $("hour").value = S.hourIdx;
   if (S.point) highlightRow();
 }

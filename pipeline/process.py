@@ -515,19 +515,22 @@ def process_model(model, data_dir, work_dir, now, status):
     return changed
 
 
+PRUNE_ORDER = ["gfs", "rap", "rrfs"]   # whose older runs go first when the site is too big
+
+
 def enforce_size(data_dir, work_dir):
     while dir_size(data_dir) > C.SIZE_LIMIT:
-        cands = []
-        for m in C.MODEL_ORDER:
+        victim = None
+        for m in PRUNE_ORDER:
             mdir = os.path.join(data_dir, m)
-            if os.path.isdir(mdir):
-                rids = sorted(os.listdir(mdir))
-                if len(rids) > 1:
-                    cands.append((rids[0], m))
-        if not cands:
+            rids = sorted(os.listdir(mdir)) if os.path.isdir(mdir) else []
+            if len(rids) > 1:
+                victim = (m, rids[0])
+                break
+        if not victim:
             log.warning("data exceeds size limit but nothing left to prune")
             return
-        rid, m = min(cands)
+        m, rid = victim
         log.warning("size limit: dropping %s %s", m, rid)
         shutil.rmtree(os.path.join(data_dir, m, rid), ignore_errors=True)
         shutil.rmtree(os.path.join(work_dir, m, rid), ignore_errors=True)

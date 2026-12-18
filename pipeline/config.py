@@ -152,8 +152,9 @@ FIELDS.update(_level_fields())
 
 POINT_FIELDS = list(SFC_FIELDS.keys()) + [
     f"{v}_{p}" for p in POINT_LEVELS for v in ("hgt", "t", "rh", "u", "v")]
+_UNUSED_MAPS = {"t_250", "t_300", "rh_250"}     # no viewer product draws these
 MAP_FIELDS = [f for f in SFC_FIELDS if f != "hgtsfc"] + [
-    f"{v}_{p}" for p in MAP_LEVELS for v in ("hgt", "t", "rh", "u", "v")]
+    f"{v}_{p}" for p in MAP_LEVELS for v in ("hgt", "t", "rh", "u", "v") if f"{v}_{p}" not in _UNUSED_MAPS]
 
 # ---------------------------------------------------------------------------
 # GRIB index matching: raw GRIB records requested from each file.
@@ -186,4 +187,4 @@ TIME_BUDGET = int(os.environ.get("WX_TIME_BUDGET", 35 * 60))
 
 # Total published data size guard (bytes). Oldest extra runs are dropped
 # beyond this to stay under GitHub Pages' 1 GB site limit.
-SIZE_LIMIT = int(os.environ.get("WX_SIZE_LIMIT", 600 * 1024 * 1024))
+SIZE_LIMIT = int(os.environ.get("WX_SIZE_LIMIT", 800 * 1024 * 1024))
