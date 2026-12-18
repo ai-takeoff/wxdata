@@ -657,7 +657,7 @@ function updateRunNote() {
   el.innerHTML = html;
   el.hidden = false;
   const b = document.getElementById("useprev");
-  if (b) b.onclick = () => selectRun(prev.run, curHour() != null ? validDate(curHour()).getTime() : null);
+  if (b) b.onclick = () => (S.runPinned = true) && selectRun(prev.run, curHour() != null ? validDate(curHour()).getTime() : null);
 }
 
 function updateValid() {
@@ -681,7 +681,7 @@ function buildModelButtons() {
     const b = document.createElement("button");
     b.textContent = info.short; b.title = info.label; b.dataset.model = m;
     b.disabled = !info.runs.length;
-    b.onclick = () => selectModel(m);
+    b.onclick = () => { S.runPinned = false; selectModel(m); };
     box.appendChild(b);
   }
 }
@@ -1353,7 +1353,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowRight") step(1);
   else if (e.key === " ") { e.preventDefault(); togglePlay(); }
 });
-$("run").onchange = () => selectRun($("run").value, curHour() != null ? validDate(curHour()).getTime() : null);
+$("run").onchange = () => (S.runPinned = true) && selectRun($("run").value, curHour() != null ? validDate(curHour()).getTime() : null);
 $("product").onchange = () => { S.product = $("product").value; store.set("product", S.product); render(); saveHash(); };
 
 // ---------------------------------------------------------------------------
@@ -1400,6 +1400,7 @@ async function boot() {
   let m = hs.m || saved.m || "rrfs";
   if (!S.index.models[m] || !S.index.models[m].runs.length) m = S.index.order.find((x) => S.index.models[x].runs.length);
   if (!m) { showBanner("No model runs are available yet."); return; }
+  S.runPinned = !!hs.r;
   await selectModel(m, hs.r, false);
   if (hs.h != null) {
     const i = availableHours().indexOf(+hs.h);
@@ -1422,7 +1423,8 @@ async function boot() {
         buildModelButtons();
         for (const b of $("models").children) b.classList.toggle("on", b.dataset.model === S.model);
         metaCache.delete(`${S.model}/${cur}`);
-        if (runs.some((r) => r.run === cur)) {
+        // follow the newest run unless the viewer picked a run themselves
+        if (runs.some((r) => r.run === cur) && (S.runPinned || pickDefaultRun(S.model) === cur)) {
           const sel = $("run"); sel.innerHTML = "";
           for (const r of runs) { const o = document.createElement("option"); o.value = r.run; o.textContent = fmtRun(r.run, r.complete, r.available.length, r.nhours); sel.appendChild(o); }
           await selectRun(cur, curHour() != null ? validDate(curHour()).getTime() : null);
