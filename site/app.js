@@ -253,13 +253,26 @@ const map = L.map("map", { zoomControl: true, minZoom: 3, maxZoom: 11, worldCopy
 map.createPane("labels");
 map.getPane("labels").style.zIndex = 460;
 map.getPane("labels").style.pointerEvents = "none";
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png", {
-  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | Data: NOAA/NCEP',
-  subdomains: "abcd", maxZoom: 19,
+// Basemap: CARTO Positron (free key, restrict it to this site in CARTO's settings).
+// If CARTO refuses tiles, fall back to OpenStreetMap's standard tiles (no key).
+const CARTO_KEY = "cb1_5s1b_1_b29c223e1b781566c247e5df";
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | Data: NOAA/NCEP';
+const baseLayer = L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/light_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
+  attribution: ATTR, maxZoom: 19,
 }).addTo(map);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png", {
-  subdomains: "abcd", maxZoom: 19, pane: "labels",
+const labelLayer = L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/light_only_labels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
+  maxZoom: 19, pane: "labels",
 }).addTo(map);
+let tileErrors = 0, usingFallback = false;
+baseLayer.on("tileerror", () => {
+  if (usingFallback || ++tileErrors < 6) return;
+  usingFallback = true;
+  map.removeLayer(baseLayer); map.removeLayer(labelLayer);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Data: NOAA/NCEP',
+    maxZoom: 19, opacity: 0.55,
+  }).addTo(map);
+});
 
 function sample(arr, g, lat, lon) {
   const fy = (g.lat1 - lat) / g.res, fx = (lon - g.lon0) / g.res;

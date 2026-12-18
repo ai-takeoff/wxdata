@@ -167,7 +167,8 @@ def apcp_total(rw, h, url_for, entries_cache):
         raise IOError(f"APCP: idx missing for f{h:03d}")
     recs = [r for r in fetch.apcp_records(entries) if r[1] == h]
     if not recs:
-        raise IOError(f"APCP: no accumulation ending at f{h:03d}")
+        seen = [f"{e['ftime']}" for e in entries if e["var"] == "APCP"]
+        raise IOError(f"APCP: no accumulation ending at f{h:03d}; idx APCP records: {seen[:6]}")
     s, _, e = min(recs, key=lambda r: r[0])          # widest bucket
     raw = fetch.download_records(url, [e])[0]
     msg = Message(raw)
