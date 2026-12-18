@@ -16,7 +16,9 @@ POINT_RES = 0.25      # grid spacing (deg) of the click-anywhere point data
 TILE = 16             # point tiles are TILE x TILE points (4 x 4 degrees)
 
 # Pressure levels kept for soundings / winds aloft (point data)
-POINT_LEVELS = [1000, 950, 925, 900, 850, 800, 750, 700, 600, 500, 400, 300, 250, 200]
+# Every 25 mb up to 500 mb (~700-1,000 ft apart low down), then every 50 mb to 200 mb.
+# Levels a model doesn't publish are simply left empty.
+POINT_LEVELS = list(range(1000, 475, -25)) + [450, 400, 350, 300, 250, 200]
 # Pressure levels rendered as maps
 MAP_LEVELS = [925, 850, 700, 500, 300, 250]
 
@@ -92,8 +94,12 @@ def sources_for(model):
 #   q = round(x * 254); 255 = missing / outside model domain
 # Units are the display units (conversion from GRIB units happens in process.py).
 # ---------------------------------------------------------------------------
-STD_HGT = {1000: 110, 950: 540, 925: 760, 900: 990, 850: 1460, 800: 1950, 750: 2470,
-           700: 3010, 600: 4210, 500: 5570, 400: 7180, 300: 9160, 250: 10360, 200: 11790}
+def _std_hgt(p):
+    """US standard atmosphere height (m) of pressure level p (hPa), troposphere."""
+    return 44330.8 * (1 - (p / 1013.25) ** 0.190263)
+
+
+STD_HGT = {p: round(_std_hgt(p)) for p in range(100, 1051, 25)}
 
 
 def _t_range(p):

@@ -178,7 +178,7 @@ const PRODUCT = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
 // ---------------------------------------------------------------------------
 const S = {
   index: null, model: null, run: null, meta: null, hourIdx: 0, product: "sfc_t",
-  grid: null, field: null, contours: [], point: null, tab: "table", playing: false,
+  grid: null, field: null, contours: [], point: null, tab: store.get("tab", "sounding"), playing: false,
 };
 const metaCache = new Map();
 const fieldCache = new LRU(160);
@@ -819,7 +819,19 @@ function renderPanel() {
   const body = $("pbody");
   if (S.tab === "table") body.innerHTML = surfaceTable();
   else if (S.tab === "aloft") body.innerHTML = aloftTable();
-  else { body.innerHTML = `<div class="sound-wrap"><canvas id="skewt" width="520" height="560"></canvas><div class="note" id="snote"></div></div>`; drawSkewT(); }
+  else {
+    body.innerHTML = `<div class="sound-wrap"><div class="seg2" role="group" aria-label="Height range">` +
+      `<button data-range="low" class="${S.skewRange === "low" ? "on" : ""}">Surface to 500 mb (~18,000 ft)</button>` +
+      `<button data-range="full" class="${S.skewRange === "full" ? "on" : ""}">Full (to 200 mb)</button></div>` +
+      `<canvas id="skewt" width="520" height="560"></canvas><div class="note" id="snote"></div><div id="slevels"></div></div>`;
+    body.querySelectorAll("[data-range]").forEach((b) => {
+      b.onclick = () => { S.skewRange = b.dataset.range; store.set("skewRange", S.skewRange); renderPanel(); };
+    });
+    const cv = document.getElementById("skewt");
+    cv.addEventListener("mousemove", skewTHover);
+    cv.addEventListener("mouseleave", () => drawSkewT());
+    drawSkewT();
+  }
   body.querySelectorAll("tr[data-h]").forEach((tr) => {
     tr.onclick = () => { const i = availableHours().indexOf(+tr.dataset.h); if (i >= 0) { S.hourIdx = i; render(); if (S.tab === "sounding") renderPanel(); } };
   });
@@ -929,81 +941,294 @@ function aloftTable() {
     `omitted within 1,500 ft of model terrain. "lt var" = under 5 kt.</div>`;
 }
 
-function drawSkewT() {
+// ---------------------------------------------------------------------------
+// Skew-T
+// ---------------------------------------------------------------------------
+const RD = 287.04, CP = 1005.7, LV = 2.501e6, EPS = 0.622;
+const esat = (tc) => 6.112 * Math.exp(17.67 * tc / (tc + 243.5));            // hPa
+const mixr = (tc, p) => { const e = esat(tc); return EPS * e / Math.max(p - e, 1); };
+// pseudo-adiabatic lapse dT/dp (K per hPa) at temperature tc (C), pressure p
+function moistLapse(tc, p) {
+  const T = tc + 273.15, r = mixr(tc, p);
+  return (RD * T + LV * r) / (p * (CP + LV * LV * r * EPS / (RD * T * T)));
+}
+// moist adiabat from (tc, p0) to p1, returns [[t, p], ...]
+function moistPath(tc, p0, p1, step = 5) {
+  const out = [[tc, p0]];
+  let t = tc, p = p0;
+  const dir = p1 < p0 ? -1 : 1;
+  while ((p1 - p) * dir > 0) {
+    const dp = dir * Math.min(step, Math.abs(p1 - p));
+    const k1 = moistLapse(t, p), k2 = moistLapse(t + k1 * dp / 2, p + dp / 2);
+    t += k2 * dp; p += dp;
+    out.push([t, p]);
+  }
+  return out;
+}
+// Bolton (1980) LCL from surface T, Td (C), p (hPa)
+function lcl(t, td, p) {
+  const T = t + 273.15, Td = td + 273.15;
+  const Tl = 1 / (1 / (Td - 56) + Math.log(T / Td) / 800) + 56;
+  return { t: Tl - 273.15, p: p * Math.pow(Tl / T, 1 / 0.2857) };
+}
+
+S.skewRange = store.get("skewRange", "low");
+
+function soundingProfile(hi) {
+  const s = S.pdata.series, levels = S.meta.levels;
+  const zs = s.hgtsfc && isFinite(s.hgtsfc[hi]) ? s.hgtsfc[hi] / FT_PER_M : 0;       // m
+  const mslp = s.mslp ? s.mslp[hi] : NaN;
+  const psfc = isFinite(mslp) ? mslp * Math.pow(1 - 0.0065 * zs / 288.15, 5.255) : NaN;
+  const rows = [];
+  for (const p of levels) {
+    const t = s[`t_${p}`] ? s[`t_${p}`][hi] : NaN;
+    const z = s[`hgt_${p}`] ? s[`hgt_${p}`][hi] : NaN;
+    if (!isFinite(t) || !isFinite(z)) continue;
+    if (isFinite(psfc) ? p >= psfc - 2 : z < zs) continue;                            // below ground
+    const rh = s[`rh_${p}`][hi];
+    rows.push({ p, z, t, rh, td: dewpoint(t, rh), u: s[`u_${p}`][hi], v: s[`v_${p}`][hi] });
+  }
+  rows.sort((a, b) => b.p - a.p);
+  let sfc = null;
+  if (isFinite(psfc) && isFinite(s.t2m[hi])) {
+    sfc = { p: psfc, z: zs, t: s.t2m[hi], td: s.td2m ? s.td2m[hi] : NaN, u: s.u10[hi], v: s.v10[hi], sfc: true };
+    sfc.rh = isFinite(sfc.td) ? 100 * esat(sfc.td) / esat(sfc.t) : NaN;
+  }
+  return { rows, sfc, zs, all: sfc ? [sfc, ...rows] : rows };
+}
+
+// interpolate a profile quantity at pressure p (linear in ln p)
+function interpP(all, p, key) {
+  for (let k = 0; k < all.length - 1; k++) {
+    const a = all[k], b = all[k + 1];
+    if (p <= a.p && p >= b.p) {
+      const f = (Math.log(a.p) - Math.log(p)) / (Math.log(a.p) - Math.log(b.p));
+      const va = a[key], vb = b[key];
+      return isFinite(va) && isFinite(vb) ? va + (vb - va) * f : NaN;
+    }
+  }
+  return NaN;
+}
+function pAtHeight(all, zm) {
+  for (let k = 0; k < all.length - 1; k++) {
+    const a = all[k], b = all[k + 1];
+    if (zm >= a.z && zm <= b.z) {
+      const f = (zm - a.z) / (b.z - a.z);
+      return Math.exp(Math.log(a.p) + (Math.log(b.p) - Math.log(a.p)) * f);
+    }
+  }
+  return NaN;
+}
+
+function drawSkewT(hoverY) {
   const cv = document.getElementById("skewt");
   if (!cv || !S.pdata) return;
   const h = curHour(), hi = S.meta.hours.indexOf(h);
-  const s = S.pdata.series, levels = S.meta.levels;
+  const s = S.pdata.series;
+  const low = S.skewRange === "low";
   const dpr = window.devicePixelRatio || 1, W = 520, H = 560;
   cv.width = W * dpr; cv.height = H * dpr;
   const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
-  const L0 = 52, R0 = W - 62, T0 = 10, B0 = H - 28;
-  const pTop = 200, pBot = 1050, tMin = -40, tMax = 40;
+  const L0 = 46, R0 = W - 84, T0 = 8, B0 = H - 26;
+  const { rows, sfc, zs, all } = soundingProfile(hi);
+  // temperature axis follows the surface temperature so the profile sits mid-chart
+  const span = low ? 60 : 80;
+  const tMax = Math.max(low ? 10 : 20, Math.min(50, Math.ceil(((sfc ? sfc.t : 15) + 14) / 10) * 10));
+  const tMin = tMax - span;
+  const pTop = low ? 500 : 200, pBot = 1050;
   const lp = Math.log;
   const Y = (p) => B0 - (B0 - T0) * (lp(pBot) - lp(p)) / (lp(pBot) - lp(pTop));
+  const Pof = (y) => Math.exp(lp(pBot) - (B0 - y) / (B0 - T0) * (lp(pBot) - lp(pTop)));
   const skew = (R0 - L0) / (B0 - T0);
   const X = (t, p) => L0 + (t - tMin) / (tMax - tMin) * (R0 - L0) + (B0 - Y(p)) * skew;
-  ctx.save();
-  ctx.beginPath(); ctx.rect(L0, T0, R0 - L0, B0 - T0); ctx.clip();
+  const clip = () => { ctx.save(); ctx.beginPath(); ctx.rect(L0, T0, R0 - L0, B0 - T0); ctx.clip(); };
+
+  clip();
+  // cloud (RH >= 90%) bands, icing strip where cloudy and 0 to -15 C
+  for (let k = 0; k < all.length - 1; k++) {
+    const a = all[k], b = all[k + 1];
+    const rh = (a.rh + b.rh) / 2, t = (a.t + b.t) / 2;
+    if (!(rh >= 90)) continue;
+    ctx.fillStyle = "rgba(120,130,145,0.16)";
+    ctx.fillRect(L0, Y(a.p), R0 - L0, Y(b.p) - Y(a.p));
+    if (t <= 0 && t >= -15) { ctx.fillStyle = "rgba(37,99,235,0.55)"; ctx.fillRect(L0, Y(a.p), 7, Y(b.p) - Y(a.p)); }
+  }
   // dry adiabats
   ctx.strokeStyle = "#f0d9c2"; ctx.lineWidth = 1;
   for (let th = 250; th <= 450; th += 10) {
     ctx.beginPath();
-    for (let p = pBot; p >= pTop; p -= 10) { const t = th * Math.pow(p / 1000, 0.2857) - 273.15; const x = X(t, p), y = Y(p); p === pBot ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    for (let p = pBot; p >= pTop - 10; p -= 10) { const t = th * Math.pow(p / 1000, 0.2857) - 273.15; p === pBot ? ctx.moveTo(X(t, p), Y(p)) : ctx.lineTo(X(t, p), Y(p)); }
     ctx.stroke();
   }
+  // moist adiabats
+  ctx.strokeStyle = "#cfe8d4"; ctx.setLineDash([4, 3]);
+  for (let t0 = -10; t0 <= 32; t0 += 4) {
+    ctx.beginPath();
+    moistPath(t0, 1050, pTop, 10).forEach(([t, p], k) => (k ? ctx.lineTo(X(t, p), Y(p)) : ctx.moveTo(X(t, p), Y(p))));
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
   // isotherms
-  for (let t = -100; t <= 40; t += 10) {
+  for (let t = -120; t <= 50; t += 10) {
     ctx.strokeStyle = t === 0 ? "#2563eb" : "#d6dde7"; ctx.lineWidth = t === 0 ? 1.4 : 1;
     ctx.beginPath(); ctx.moveTo(X(t, pBot), Y(pBot)); ctx.lineTo(X(t, pTop), Y(pTop)); ctx.stroke();
   }
   ctx.restore();
-  // isobars + height labels
+
+  // isobars (left labels)
   ctx.font = "10px system-ui, sans-serif"; ctx.fillStyle = "#5d6878"; ctx.textAlign = "right"; ctx.textBaseline = "middle";
-  for (const p of [1000, 925, 850, 700, 500, 400, 300, 250, 200]) {
-    ctx.strokeStyle = "#c9d0da"; ctx.beginPath(); ctx.moveTo(L0, Y(p)); ctx.lineTo(R0, Y(p)); ctx.stroke();
-    ctx.fillText(`${p}`, L0 - 4, Y(p) - 6);
-    const z = s[`hgt_${p}`] ? s[`hgt_${p}`][hi] * FT_PER_M : NaN;
-    if (isFinite(z)) { ctx.fillStyle = "#94a0b0"; ctx.fillText(`${(z / 1000).toFixed(1)}k`, L0 - 4, Y(p) + 6); ctx.fillStyle = "#5d6878"; }
+  const isobars = low ? [1000, 950, 900, 850, 800, 750, 700, 650, 600, 550, 500] : [1000, 925, 850, 700, 600, 500, 400, 300, 250, 200];
+  for (const p of isobars) {
+    ctx.strokeStyle = "#e3e8ef"; ctx.beginPath(); ctx.moveTo(L0, Y(p)); ctx.lineTo(R0, Y(p)); ctx.stroke();
+    ctx.fillText(`${p}`, L0 - 4, Y(p));
   }
+  ctx.save(); ctx.translate(10, (T0 + B0) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillText("pressure (mb)", 0, 0); ctx.restore();
   ctx.textAlign = "center";
-  for (let t = -40; t <= 40; t += 10) ctx.fillText(`${t}`, X(t, pBot), B0 + 12);
+  for (let t = tMin; t <= tMax; t += 10) ctx.fillText(`${t}°`, X(t, pBot), B0 + 12);
+
+  // altitude scale (ft MSL) just outside the right edge
+  ctx.textAlign = "left"; ctx.fillStyle = "#8a6d3b";
+  const stepFt = low ? 1000 : 5000, topFt = low ? 19000 : 40000;
+  for (let ft = stepFt; ft <= topFt; ft += stepFt) {
+    const p = pAtHeight(all, ft / FT_PER_M);
+    if (!isFinite(p) || p < pTop || p > pBot) continue;
+    const y = Y(p);
+    ctx.strokeStyle = "#8a6d3b"; ctx.beginPath(); ctx.moveTo(R0, y); ctx.lineTo(R0 + 4, y); ctx.stroke();
+    if (!low || ft % 2000 === 0) ctx.fillText(`${ft / 1000}k`, R0 + 6, y);
+  }
   ctx.strokeStyle = "#8a96a8"; ctx.strokeRect(L0, T0, R0 - L0, B0 - T0);
-  // profile (above ground)
-  const zs = s.hgtsfc ? s.hgtsfc[hi] / FT_PER_M : 0;
-  const prof = levels.map((p) => ({ p, z: s[`hgt_${p}`] ? s[`hgt_${p}`][hi] : NaN, t: s[`t_${p}`][hi], rh: s[`rh_${p}`][hi], u: s[`u_${p}`][hi], v: s[`v_${p}`][hi] }))
-    .filter((r) => isFinite(r.t) && (!isFinite(r.z) || r.z >= zs));
-  // surface point from 2 m values; surface pressure estimated from MSLP and terrain
-  const mslp = s.mslp ? s.mslp[hi] : NaN;
-  const psfc = isFinite(mslp) ? mslp * Math.pow(1 - 0.0065 * zs / 288.15, 5.255) : NaN;
-  const sfc = isFinite(psfc) && isFinite(s.t2m[hi]) ? { p: psfc, t: s.t2m[hi], td: s.td2m ? s.td2m[hi] : NaN } : null;
-  const line = (pts, color) => {
-    ctx.save(); ctx.beginPath(); ctx.rect(L0, T0, R0 - L0, B0 - T0); ctx.clip();
-    ctx.strokeStyle = color; ctx.lineWidth = 2.4; ctx.beginPath();
-    pts.forEach(([t, p], k) => { const x = X(t, p), y = Y(p); k ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+
+  // ground
+  if (sfc) {
+    ctx.fillStyle = "rgba(139,109,59,0.18)";
+    ctx.fillRect(L0, Y(sfc.p), R0 - L0, B0 - Y(sfc.p));
+  }
+
+  const line = (pts, color, width = 2.4, dash = []) => {
+    clip(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.beginPath();
+    pts.forEach(([t, p], k) => (k ? ctx.lineTo(X(t, p), Y(p)) : ctx.moveTo(X(t, p), Y(p))));
     ctx.stroke(); ctx.restore();
   };
-  const tp = prof.map((r) => [r.t, r.p]), dp = prof.map((r) => [dewpoint(r.t, r.rh), r.p]).filter(([t]) => isFinite(t));
-  if (sfc && (!prof.length || sfc.p > prof[0].p)) { tp.unshift([sfc.t, sfc.p]); if (isFinite(sfc.td)) dp.unshift([sfc.td, sfc.p]); }
-  line(tp, "#dc2626");
-  line(dp, "#16a34a");
+
+  // surface parcel: dry adiabat to LCL, then moist adiabat
+  let parcel = null;
+  if (sfc && isFinite(sfc.td)) {
+    const L = lcl(sfc.t, sfc.td, sfc.p);
+    const dry = [];
+    for (let p = sfc.p; p > L.p; p -= 5) dry.push([(sfc.t + 273.15) * Math.pow(p / sfc.p, 0.2857) - 273.15, p]);
+    dry.push([L.t, L.p]);
+    const moist = moistPath(L.t, L.p, Math.max(pTop, 100));
+    const path = [...dry, ...moist.slice(1)];
+    // CAPE / CIN (simple, temperature-based) over the profile
+    let cape = 0, cin = 0, seenPos = false;
+    for (let k = 0; k < path.length - 1; k++) {
+      const [tp, p] = path[k], [tp2, p2] = path[k + 1];
+      const te = interpP(all, p, "t"), te2 = interpP(all, p2, "t");
+      if (!isFinite(te) || !isFinite(te2)) continue;
+      const e = RD * (((tp - te) + (tp2 - te2)) / 2) * Math.log(p / p2);   // J/kg, Rd ∫ (Tp - Te) d ln p
+      if (e > 0) { cape += e; seenPos = true; } else if (!seenPos) cin += e;
+    }
+    const lclZ = interpP(all, L.p, "z");
+    parcel = { path, L, cape, cin, lclAgl: isFinite(lclZ) ? (lclZ - zs) * FT_PER_M : NaN };
+    line(path, "#f59e0b", 1.6, [6, 4]);
+    // LCL marker
+    ctx.fillStyle = "#b45309"; ctx.font = "600 10px system-ui, sans-serif"; ctx.textAlign = "left";
+    if (L.p > pTop) { ctx.fillRect(X(L.t, L.p) - 5, Y(L.p) - 0.75, 10, 1.5); ctx.fillText("LCL", X(L.t, L.p) + 7, Y(L.p)); }
+  }
+
+  // temperature and dewpoint
+  line(all.map((r) => [r.t, r.p]), "#dc2626");
+  line(all.filter((r) => isFinite(r.td)).map((r) => [r.td, r.p]), "#16a34a");
+
+  // model ceiling (ft AGL) marker
+  const ceil = s.ceil ? s.ceil[hi] : NaN;
+  if (isFinite(ceil) && ceil < 19000) {
+    const p = pAtHeight(all, zs + ceil / FT_PER_M);
+    if (isFinite(p) && p > pTop) {
+      clip(); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(L0, Y(p)); ctx.lineTo(R0, Y(p)); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = "#7c3aed"; ctx.textAlign = "left"; ctx.font = "600 10px system-ui, sans-serif";
+      ctx.fillText(`ceiling ${Math.round(ceil / 100) * 100} ft AGL`, L0 + 10, Y(p) - 7);
+    }
+  }
+
   // wind barbs on the right
+  ctx.fillStyle = "#8a6d3b"; ctx.textAlign = "left"; ctx.font = "10px system-ui, sans-serif";
+  ctx.fillText("ft", R0 + 22, B0 + 12);
+  ctx.strokeStyle = "#d6dde7"; ctx.beginPath(); ctx.moveTo(R0 + 56, T0); ctx.lineTo(R0 + 56, B0); ctx.stroke();
   ctx.strokeStyle = "#1b2330"; ctx.fillStyle = "#1b2330"; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(R0 + 30, T0); ctx.lineTo(R0 + 30, B0); ctx.strokeStyle = "#d6dde7"; ctx.stroke(); ctx.strokeStyle = "#1b2330";
-  for (const r of prof) if (isFinite(r.u)) drawBarb(ctx, R0 + 30, Y(r.p), r.u, r.v, 20);
-  // freezing level
+  let lastY = -99;
+  for (const r of all) {
+    if (!isFinite(r.u) || r.p < pTop) continue;
+    const y = Y(r.p);
+    if (Math.abs(y - lastY) < 13) continue;           // avoid overlapping barbs
+    drawBarb(ctx, R0 + 56, y, r.u, r.v, 20); lastY = y;
+  }
+
+  // hover readout
+  if (hoverY != null && hoverY > T0 && hoverY < B0) {
+    const p = Pof(hoverY);
+    const t = interpP(all, p, "t"), td = interpP(all, p, "td"), z = interpP(all, p, "z");
+    const u = interpP(all, p, "u"), v = interpP(all, p, "v");
+    if (isFinite(t)) {
+      ctx.strokeStyle = "rgba(27,35,48,0.5)"; ctx.lineWidth = 1; ctx.setLineDash([2, 2]);
+      ctx.beginPath(); ctx.moveTo(L0, hoverY); ctx.lineTo(R0, hoverY); ctx.stroke(); ctx.setLineDash([]);
+      const txt = `${Math.round(p)} mb · ${isFinite(z) ? Math.round(z * FT_PER_M / 10) * 10 + " ft" : ""} · T ${t.toFixed(1)}° Td ${isFinite(td) ? td.toFixed(1) + "°" : "–"} · ${fmt.wind(u, v)}`;
+      ctx.font = "600 11px system-ui, sans-serif"; ctx.textAlign = "left";
+      const w = ctx.measureText(txt).width + 10, bx = L0 + 6, by = Math.max(T0 + 2, hoverY - 22);
+      ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fillRect(bx, by, w, 17);
+      ctx.strokeStyle = "#c9d0da"; ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, 16);
+      ctx.fillStyle = "#1b2330"; ctx.fillText(txt, bx + 5, by + 9);
+    }
+  }
+
+  // summary + level table under the chart
   const frz = s.frzl ? s.frzl[hi] : NaN;
   const note = document.getElementById("snote");
-  if (note) note.textContent = `${fmtZ(validDate(h))} (F${pad(h, 3)}) · red: temperature, green: dewpoint (°C) · left: pressure (mb) and height (thousand ft MSL)` +
-    (isFinite(frz) ? ` · freezing level ${Math.round(frz / 100) * 100} ft MSL` : "");
+  if (note) {
+    const bits = [`<b>${fmtZ(validDate(h))}</b> (F${pad(h, 3)}, ${fmtLocal(validDate(h))} local)`];
+    if (isFinite(frz)) bits.push(`freezing level ${Math.round(frz / 100) * 100} ft MSL`);
+    if (parcel) {
+      if (isFinite(parcel.lclAgl)) bits.push(`LCL ${Math.max(0, Math.round(parcel.lclAgl / 100) * 100)} ft AGL`);
+      bits.push(`surface CAPE ${Math.round(parcel.cape / 10) * 10} J/kg` + (parcel.cin < -10 ? `, CIN ${Math.round(parcel.cin / 10) * 10}` : ""));
+    }
+    note.innerHTML = bits.join(" · ") +
+      `<div class="legend-row"><span style="color:#dc2626">━ temperature</span><span style="color:#16a34a">━ dewpoint</span>` +
+      `<span style="color:#f59e0b">┅ surface parcel</span><span><i class="swatch cloud"></i>cloud likely (RH ≥ 90%)</span>` +
+      `<span><i class="swatch ice"></i>icing risk (cloud, 0 to −15 °C)</span><span style="color:#7c3aed">┄ model ceiling</span>` +
+      `<span style="color:#8a6d3b">right scale: thousand ft MSL</span><span>hover the chart for values at any height</span></div>`;
+  }
+  const tbl = document.getElementById("slevels");
+  if (tbl && hoverY == null) {
+    const shown = all.filter((r) => r.p >= pTop);              // surface first
+    tbl.innerHTML = `<table class="pt sl"><thead><tr><th>Level</th><th>Alt ft MSL</th><th>AGL</th><th>T °C</th><th>Td °C</th><th>RH</th><th>Wind</th></tr></thead><tbody>` +
+      shown.map((r) => {
+        const cloud = r.rh >= 90, ice = cloud && r.t <= 0 && r.t >= -15;
+        return `<tr class="${ice ? "ice" : cloud ? "cloud" : ""}"><td>${r.sfc ? "surface" : r.p + " mb"}</td>` +
+          `<td>${Math.round(r.z * FT_PER_M / 10) * 10}</td><td>${r.sfc ? "" : Math.round((r.z - zs) * FT_PER_M / 10) * 10}</td>` +
+          `<td>${r.t.toFixed(1)}</td><td>${isFinite(r.td) ? r.td.toFixed(1) : "–"}</td><td>${isFinite(r.rh) ? Math.round(r.rh) : "–"}</td>` +
+          `<td>${fmt.wind(r.u, r.v)}</td></tr>`;
+      }).join("") + `</tbody></table>`;
+  }
 }
 
+function skewTHover(e) {
+  const cv = e.currentTarget, r = cv.getBoundingClientRect();
+  drawSkewT((e.clientY - r.top) * (560 / r.height));
+}
+
+function syncTabs() {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x.dataset.tab === S.tab));
+}
+syncTabs();
 document.querySelectorAll(".tabs button").forEach((b) => {
   b.onclick = () => {
     S.tab = b.dataset.tab;
-    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+    store.set("tab", S.tab);
+    syncTabs();
     renderPanel();
+    saveHash();
   };
 });
 $("pclose").onclick = () => { S.point = null; S.pdata = null; $("panel").hidden = true; map.invalidateSize(); requestDraw(); saveHash(); };
@@ -1111,6 +1336,7 @@ function saveHash() {
     if (S.run && S.index && S.run !== pickDefaultRun(S.model)) parts.push(`r=${S.run}`);
     if (curHour() != null) parts.push(`h=${curHour()}`);
     if (S.point) parts.push(`pt=${S.point.lat.toFixed(3)},${S.point.lon.toFixed(3)}`);
+    if (S.point) parts.push(`t=${S.tab}`);
     history.replaceState(null, "", "#" + parts.join("&"));
     store.set("view", { m: S.model, p: S.product, ll: [c.lat, c.lng, map.getZoom()] });
   }, 300);
@@ -1151,6 +1377,7 @@ async function boot() {
     availableHours().forEach((h, i) => { const d = Math.abs(validDate(h).getTime() - Date.now()); if (d < bd) { bd = d; best = i; } });
     S.hourIdx = best; await render();
   }
+  if (hs.t && ["sounding", "table", "aloft"].includes(hs.t)) { S.tab = hs.t; syncTabs(); }
   if (hs.pt) { const [a, b] = hs.pt.split(",").map(Number); if (isFinite(a) && isFinite(b)) selectPoint(a, b, null); }
   // refresh run list periodically so a long-open page picks up new runs
   setInterval(async () => {

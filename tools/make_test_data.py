@@ -16,9 +16,8 @@ from datetime import datetime
 import numpy as np
 import eccodes as ec
 
-LEVELS = [1000, 950, 925, 900, 850, 800, 750, 700, 600, 500, 400, 300, 250, 200]
-STD = {1000: 110, 950: 540, 925: 760, 900: 990, 850: 1460, 800: 1950, 750: 2470,
-       700: 3010, 600: 4210, 500: 5570, 400: 7180, 300: 9160, 250: 10360, 200: 11790}
+LEVELS = list(range(1000, 475, -25)) + [450, 400, 350, 300, 250, 200]
+STD = {p: round(44330.8 * (1 - (p / 1013.25) ** 0.190263)) for p in LEVELS}
 
 
 def lambert_template(nx, ny, dx, la1, lo1, lov=265.0, latin=25.0):

@@ -160,7 +160,7 @@ class RunWork:
 # ---------------------------------------------------------------------------
 # precipitation: build run-total accumulation from whatever buckets exist
 # ---------------------------------------------------------------------------
-PROC_FMT = {"rrfs": 2}   # bump to reprocess a model's runs after a pipeline change
+PROC_FMT = {"rrfs": 3, "gfs": 2, "rap": 2}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
 
 
 def fetch_entries(model, url):
