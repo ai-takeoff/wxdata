@@ -122,6 +122,26 @@ def realistic(lat, lon, h, p=None):
     return d
 
 
+class SplitWriter:
+    """RRFS layout: pressure levels in *.prslev.*, everything else in *.2dfld.*."""
+
+    def __init__(self, path, tmpl, run, h):
+        self.lev = Writer(path, tmpl, run, h)
+        self.path2 = path.replace(".prslev.", ".2dfld.")
+        self.sfc = Writer(self.path2, tmpl, run, h)
+
+    def add(self, var, level, values, ftime=None):
+        (self.lev if level.endswith(" mb") else self.sfc).add(var, level, values, ftime)
+
+    def close(self, path):
+        self.lev.close(path)
+        self.sfc.close(self.path2)
+
+
+def make_writer(model, path, tmpl, run, h):
+    return (SplitWriter if model == "rrfs" else Writer)(path, tmpl, run, h)
+
+
 def write_model(model, path, tmpl, run, h):
     lat, lon, a = grid_info(tmpl)
     if os.environ.get("WX_TEST_STYLE") == "realistic":
@@ -134,7 +154,7 @@ def write_model(model, path, tmpl, run, h):
     else:
         ug, vg = ue, ve
     zs = 2500 * np.exp(-((lon + 110) / 8) ** 2)
-    w = Writer(path, tmpl, run, h)
+    w = make_writer(model, path, tmpl, run, h)
     w.add("TMP", "2 m above ground", 288 - 0.8 * (lat - 35))
     if model == "gfs":
         w.add("RH", "2 m above ground", np.full_like(lat, 50.0))
@@ -182,7 +202,7 @@ def write_realistic(model, path, tmpl, run, h, lat, lon, a):
         return np.cos(a) * ue - np.sin(a) * ve, np.sin(a) * ue + np.cos(a) * ve
     zs = 2400 * np.exp(-((lon + 110) / 7) ** 2) * (lat < 50) + 300 * np.exp(-((lon + 79) / 3) ** 2)
     d = realistic(lat, lon, h)
-    w = Writer(path, tmpl, run, h)
+    w = make_writer(model, path, tmpl, run, h)
     w.add("TMP", "2 m above ground", d["t2m"])
     w.add("DPT", "2 m above ground", d["td2m"])
     u, v = rot(d["u10"], d["v10"])

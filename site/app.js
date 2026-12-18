@@ -195,7 +195,13 @@ async function loadField(model, run, h, name) {
       const meta = metaCache.get(`${model}/${run}`);
       if (!meta.present.includes(name)) return null;
       const g = gridOf(meta);
-      const d = await fetchGz(`${DATA}/${model}/${run}/maps/f${pad(h, 3)}/${name}.bin.gz`);
+      let d;
+      try {
+        d = await fetchGz(`${DATA}/${model}/${run}/maps/f${pad(h, 3)}/${name}.bin.gz`);
+      } catch (e) {
+        if (e.status === 404) return null;           // field not produced for this hour
+        throw e;
+      }
       if (d.length !== g.nlat * g.nlon) throw new Error("bad size " + name);
       // invert the gradient predictor: cumulative sum along x then along y (mod 256)
       const q = new Uint8Array(d);
@@ -564,6 +570,10 @@ let renderSeq = 0;
 async function render() {
   if (!S.meta) return;
   const seq = ++renderSeq;
+  if (!PRODUCT[S.product] || !$("product").querySelector(`option[value="${S.product}"]`)) {
+    S.product = $("product").options[0] ? $("product").options[0].value : "sfc_t";
+    $("product").value = S.product;
+  }
   const prod = PRODUCT[S.product];
   const hours = availableHours();
   if (!hours.length) return;
@@ -590,10 +600,10 @@ async function render() {
     fill.redraw();
     drawLegend(prod);
     requestDraw();
-    showBanner(field ? "" : `${prod.label} is not available from ${S.index.models[model].short}.`);
+    showBanner(field ? "" : `No ${prod.label.replace(/ \(.*$/, "").toLowerCase()} from ${S.index.models[model].short} for this hour.`);
   } catch (e) {
     console.error(e);
-    if (seq === renderSeq) showBanner("Could not load data for this hour: " + e.message);
+    if (seq === renderSeq) showBanner("This hour couldn't be loaded. Try again in a moment, or pick another hour.");
   } finally {
     clearTimeout(busy);
     if (seq === renderSeq) $("loading").hidden = true;

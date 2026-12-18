@@ -39,6 +39,8 @@ MODELS = {
         hours=list(range(0, 25)) + list(range(27, 85, 3)),
         cycle_step=6, lookback=30,
         map_res=0.125,
+        # surface fields (T, wind, MSLP, ceiling, vis, precip...) are in a separate file
+        companions=[(".prslev.", ".2dfld.")],
     ),
     "gfs": dict(
         label="GFS (long range)",

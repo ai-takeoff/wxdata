@@ -40,6 +40,11 @@ for model in ("rrfs", "gfs", "rap"):
     lons = np.arange(g["lon0"], g["lon1"] + 1e-9, g["res"])
     LON, LAT = np.meshgrid(lons, lats)
     F = meta["fields"]
+    missing = [f for f in ("t2m", "td2m", "u10", "mslp", "ceil", "vis", "apcp", "refc", "frzl", "hgt_500", "u_500")
+               if f not in meta["present"]]
+    if missing:
+        ok = False
+        print(f"  FAIL {model} is missing fields: {missing}")
     print(f"{model}: available {meta['available']} ceil_ref={meta['ceil_ref']} present={len(meta['present'])} fields")
 
     def load(f, h):

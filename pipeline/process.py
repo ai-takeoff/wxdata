@@ -119,6 +119,11 @@ class RunWork:
         os.makedirs(os.path.join(self.wdir, "apcp"), exist_ok=True)
         self.state_path = os.path.join(self.wdir, "state.json")
         self.state = read_json(self.state_path, dict(done=[], present=[], ceil_ref=None, source=None))
+        fmt = PROC_FMT.get(model, 1)
+        if self.state.get("proc_fmt", 1) != fmt:          # pipeline changed: redo this run
+            self.state.update(done=[], present=[], proc_fmt=fmt)
+            shutil.rmtree(os.path.join(self.wdir, "apcp"), ignore_errors=True)
+            os.makedirs(os.path.join(self.wdir, "apcp"), exist_ok=True)
         d = C.DOMAIN
         self.pny = int(round((d["lat1"] - d["lat0"]) / C.POINT_RES)) + 1
         self.pnx = int(round((d["lon1"] - d["lon0"]) / C.POINT_RES)) + 1
@@ -155,14 +160,45 @@ class RunWork:
 # ---------------------------------------------------------------------------
 # precipitation: build run-total accumulation from whatever buckets exist
 # ---------------------------------------------------------------------------
+PROC_FMT = {"rrfs": 2}   # bump to reprocess a model's runs after a pipeline change
+
+
+def fetch_entries(model, url):
+    """idx entries for a forecast hour: the main file plus any companion files.
+
+    RRFS splits output: pressure levels in *.prslev.*, surface fields in *.2dfld.*.
+    Returns None until every file for the hour is available."""
+    files = [url] + [url.replace(a, b) for a, b in C.MODELS[model].get("companions", [])]
+    out = []
+    for u in files:
+        ent = fetch.fetch_idx(u)
+        if not ent:
+            return None
+        for e in ent:
+            e["url"] = u
+        out.extend(ent)
+    return out
+
+
+def download(recs):
+    """Download records that may live in different files; returns bytes in order."""
+    out = [None] * len(recs)
+    by_url = {}
+    for i, e in enumerate(recs):
+        by_url.setdefault(e["url"], []).append(i)
+    for u, idxs in by_url.items():
+        for i, raw in zip(idxs, fetch.download_records(u, [recs[i] for i in idxs])):
+            out[i] = raw
+    return out
+
+
 def apcp_total(rw, h, url_for, entries_cache):
     path = os.path.join(rw.wdir, "apcp", f"f{h:03d}.npy")
     if os.path.exists(path):
         return np.load(path)
     if h == 0:
         return None   # caller substitutes zeros once the grid is known
-    url = url_for(h)
-    entries = entries_cache.get(h) or fetch.fetch_idx(url)
+    entries = entries_cache.get(h) or fetch_entries(rw.model, url_for(h))
     if entries is None:
         raise IOError(f"APCP: idx missing for f{h:03d}")
     recs = [r for r in fetch.apcp_records(entries) if r[1] == h]
@@ -170,7 +206,7 @@ def apcp_total(rw, h, url_for, entries_cache):
         seen = [f"{e['ftime']}" for e in entries if e["var"] == "APCP"]
         raise IOError(f"APCP: no accumulation ending at f{h:03d}; idx APCP records: {seen[:6]}")
     s, _, e = min(recs, key=lambda r: r[0])          # widest bucket
-    raw = fetch.download_records(url, [e])[0]
+    raw = download([e])[0]
     msg = Message(raw)
     try:
         rg = rw.regridder(msg)
@@ -199,7 +235,7 @@ def process_hour(rw, h, url, entries, url_for):
                 wanted[key] = e
                 break
     keys = list(wanted)
-    raws = fetch.download_records(url, [wanted[k] for k in keys])
+    raws = download([wanted[k] for k in keys])
     msgs = {}
     try:
         for k, raw in zip(keys, raws):
@@ -439,7 +475,7 @@ def process_model(model, data_dir, work_dir, now, status):
             entries = None
             for t2 in [tmpl] + [s for s in C.sources_for(model) if s != tmpl]:
                 u = fmt_url(t2, dt, h)
-                entries = fetch.fetch_idx(u)
+                entries = fetch_entries(model, u)
                 if entries:
                     url, src = u, t2
                     break
