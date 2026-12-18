@@ -1036,14 +1036,14 @@ function drawSkewT(hoverY) {
   const span = low ? 60 : 80;
   // (temperatures drift right with height on a skewed chart, so the surface sits left of centre)
   const tSfc = sfc ? sfc.t : (rows[0] ? rows[0].t : 10);
-  const tMin = Math.max(-60, Math.min(0, Math.floor((tSfc - (low ? 28 : 38)) / 10) * 10));
+  const tMin = Math.max(-60, Math.min(10, Math.round((tSfc - (low ? 32 : 42)) / 5) * 5));
   const tMax = tMin + span;
+  const skewDeg = low ? 35 : 60;     // isotherm shift (°C) from bottom to top of the chart
   const pTop = low ? 500 : 200, pBot = 1050;
   const lp = Math.log;
   const Y = (p) => B0 - (B0 - T0) * (lp(pBot) - lp(p)) / (lp(pBot) - lp(pTop));
   const Pof = (y) => Math.exp(lp(pBot) - (B0 - y) / (B0 - T0) * (lp(pBot) - lp(pTop)));
-  const skew = (R0 - L0) / (B0 - T0);
-  const X = (t, p) => L0 + (t - tMin) / (tMax - tMin) * (R0 - L0) + (B0 - Y(p)) * skew;
+  const X = (t, p) => L0 + (t - tMin + skewDeg * (B0 - Y(p)) / (B0 - T0)) / (tMax - tMin) * (R0 - L0);
   const clip = () => { ctx.save(); ctx.beginPath(); ctx.rect(L0, T0, R0 - L0, B0 - T0); ctx.clip(); };
 
   clip();
@@ -1072,7 +1072,7 @@ function drawSkewT(hoverY) {
   }
   ctx.setLineDash([]);
   // isotherms
-  for (let t = -120; t <= 50; t += 10) {
+  for (let t = -150; t <= 60; t += 10) {
     ctx.strokeStyle = t === 0 ? "#2563eb" : "#d6dde7"; ctx.lineWidth = t === 0 ? 1.4 : 1;
     ctx.beginPath(); ctx.moveTo(X(t, pBot), Y(pBot)); ctx.lineTo(X(t, pTop), Y(pTop)); ctx.stroke();
   }
@@ -1087,7 +1087,7 @@ function drawSkewT(hoverY) {
   }
   ctx.save(); ctx.translate(10, (T0 + B0) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillText("pressure (mb)", 0, 0); ctx.restore();
   ctx.textAlign = "center";
-  for (let t = tMin; t <= tMax; t += 10) ctx.fillText(`${t}°`, X(t, pBot), B0 + 12);
+  for (let t = Math.ceil(tMin / 10) * 10; t <= tMax; t += 10) ctx.fillText(`${t}°`, X(t, pBot), B0 + 12);
 
   // altitude scale (ft MSL) just outside the right edge
   ctx.textAlign = "left"; ctx.fillStyle = "#8a6d3b";
