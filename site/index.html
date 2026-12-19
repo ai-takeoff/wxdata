@@ -27,7 +27,7 @@
     <button data-region="ne" title="Northeast">NE</button>
     <button data-region="lakes" title="Great Lakes / Toronto">Lakes</button>
   </div>
-  <div id="status" class="status" title=""></div>
+  <button id="status" class="status" title="About this app and data status"></button>
 </header>
 
 <main id="main">
@@ -62,6 +62,18 @@
   <div id="runnote" class="runnote" hidden></div>
   <div id="valid" class="valid"></div>
 </footer>
+
+<dialog id="about" class="about" aria-labelledby="about-title">
+  <div class="about-head">
+    <img src="icons/icon-192.png" alt="" width="44" height="44">
+    <div>
+      <div id="about-title" class="about-title">WxData Forecast Viewer</div>
+      <div id="about-ver" class="psub"></div>
+    </div>
+    <button id="about-close" class="icon" aria-label="Close">&times;</button>
+  </div>
+  <div id="about-body" class="about-body"></div>
+</dialog>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="app.js"></script>

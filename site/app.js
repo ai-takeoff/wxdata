@@ -771,9 +771,63 @@ function updateStatus() {
   if (info.status && info.status.error) { tip.push("Last error: " + info.status.error); if (color === "var(--ok)") color = "var(--warn)"; }
   if (S.index.generated) tip.push("Site data updated " + S.index.generated.replace("T", " ").replace("Z", " UTC"));
   if (S.meta && S.meta.source) tip.push("Source: " + S.meta.source);
-  el.innerHTML = `<span class="dot" style="background:${color}"></span><span>${txt}</span>`;
+  el.innerHTML = `<span class="dot" style="background:${color}"></span><span>${txt}</span><span class="info">ⓘ</span>`;
   el.title = tip.join("\n");
 }
+
+// ---------------------------------------------------------------------------
+// About screen: opened from the status line or the ⓘ map button
+// ---------------------------------------------------------------------------
+const REPO = "https://github.com/ai-takeoff/wxdata";
+let versionInfo = null;
+async function openAbout() {
+  if (!versionInfo) versionInfo = await fetchJSON("version.json").catch(() => ({}));
+  const v = versionInfo;
+  $("about-ver").textContent = v.date
+    ? `Version ${v.date.slice(0, 10)} (${v.commit})`
+    : "Version: development copy";
+  const idx = S.index;
+  const fmtAgo = (iso) => {
+    const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+  };
+  const rows = idx ? idx.order.map((m) => {
+    const info = idx.models[m], r = info.runs[0];
+    if (!r) return `<tr><td>${info.short}</td><td colspan="2">no data yet</td></tr>`;
+    const end = new Date(new Date(r.init).getTime() + Math.max(...r.available) * 3600e3);
+    return `<tr><td><b>${info.short}</b></td><td>${pad(+r.run.slice(8, 10))}Z ${DAYS[new Date(r.init).getUTCDay()]}` +
+      `${r.complete ? "" : ` <span class="warnnote">(${r.available.length}/${r.nhours} hrs)</span>`}</td><td>to ${fmtZ(end)}</td></tr>`;
+  }).join("") : "";
+  $("about-body").innerHTML =
+    `<p>Forecast maps, soundings and point forecasts from RRFS (the NAM replacement), GFS, ECMWF and RAP ` +
+    `for CONUS and southern Canada. Updated automatically about every 15 minutes.</p>` +
+    (idx ? `<h4>Latest model runs</h4><table class="pt about-runs"><tbody>${rows}</tbody></table>` +
+      `<p class="psub">Site data updated ${fmtAgo(idx.generated)}.</p>` : "") +
+    `<h4>Install or share</h4><div class="about-qr"><img src="qr.png" alt="QR code for this site" width="120" height="120">` +
+    `<div>Scan to open on another device, then <b>Install app</b> (Android/desktop Chrome) or <b>Add to Home Screen</b> (iPhone Safari).<br>` +
+    `<a href="./">ai-takeoff.github.io/wxdata</a></div></div>` +
+    `<h4>More</h4><p><a href="${REPO}#readme" target="_blank" rel="noopener">How to use it (README)</a> · ` +
+    `<a href="${REPO}/blob/main/CHANGELOG.md" target="_blank" rel="noopener">What's changed</a> · ` +
+    `<a href="${REPO}" target="_blank" rel="noopener">Source code</a></p>` +
+    `<h4>Credits</h4><p class="psub">Model data: NOAA/NCEP (public domain); ECMWF open data © ECMWF, CC BY 4.0. ` +
+    `Map: © OpenStreetMap contributors, © CARTO. Airports: OurAirports. ` +
+    `Not an official weather briefing: raw model output, for planning and awareness.</p>`;
+  $("about").showModal();
+}
+$("status").onclick = openAbout;
+$("about-close").onclick = () => $("about").close();
+$("about").addEventListener("click", (e) => { if (e.target === $("about")) $("about").close(); });   // tap outside closes
+const AboutControl = L.Control.extend({
+  options: { position: "topleft" },
+  onAdd() {
+    const b = L.DomUtil.create("button", "leaflet-bar about-btn");
+    b.innerHTML = "ⓘ"; b.title = "About"; b.setAttribute("aria-label", "About this app");
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = openAbout;
+    return b;
+  },
+});
+new AboutControl().addTo(map);
 
 // ---------------------------------------------------------------------------
 // point forecast

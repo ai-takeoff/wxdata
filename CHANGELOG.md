@@ -21,6 +21,9 @@ detailed message.
   shorter, so the whole sounding from the surface to 18,000 ft fits.
 - README: QR code and install steps for every device; this changelog.
 - README and app description now list ECMWF alongside the NOAA models.
+- **About screen**: tap the status line at the top or the ⓘ under the zoom
+  buttons. It shows the version, the latest run of each model, the install QR
+  code, links to the README and changelog, and data credits.
 
 ## 2026-12-18
 - **Detailed Skew-T** (now the default view):
