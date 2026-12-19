@@ -52,6 +52,7 @@ MODELS = {
             "https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/gfs.{ymd}/{cc}/atmos/gfs.t{cc}z.pgrb2.0p25.f{fff}",
         ],
         hours=list(range(0, 121, 3)) + list(range(126, 241, 6)) + list(range(252, 385, 12)),
+        precise_hours=120,       # beyond: point data rounded to 0.5 C / 1 kt
         cycle_step=6, lookback=30,
         map_res=0.25,
     ),
@@ -75,6 +76,7 @@ MODELS = {
         ],
         # 00Z/12Z runs: every 3 h to day 6, every 6 h to day 15
         hours=list(range(0, 145, 3)) + list(range(150, 361, 6)),
+        precise_hours=144,       # beyond: point data rounded to 0.5 C / 1 kt
         cycle_step=12, lookback=36,
         map_res=0.25,
     ),
@@ -215,4 +217,4 @@ TIME_BUDGET = int(os.environ.get("WX_TIME_BUDGET", 35 * 60))
 
 # Total published data size guard (bytes). Oldest extra runs are dropped
 # beyond this to stay under GitHub Pages' 1 GB site limit.
-SIZE_LIMIT = int(os.environ.get("WX_SIZE_LIMIT", 800 * 1024 * 1024))
+SIZE_LIMIT = int(os.environ.get("WX_SIZE_LIMIT", 880 * 1024 * 1024))

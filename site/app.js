@@ -1013,11 +1013,13 @@ function textSounding() {
       `<td>${dir}</td><td>${isFinite(spd) ? Math.round(spd) : "–"}</td></tr>`;
   }).join("");
   const precise = !!S.meta.point16;
+  const coarse = precise && S.meta.point16.coarse_after != null && h > S.meta.point16.coarse_after;
   return `<div class="tx-head">${S.index.models[S.model].short} text sounding · <b>${fmtZ(validDate(h))}</b> (F${pad(h, 3)}, ${fmtLocal(validDate(h))} local)` +
     ` · ${S.pdata.glat.toFixed(2)}, ${S.pdata.glon.toFixed(2)}</div>` +
     `<table class="pt tx"><thead><tr><th>HGHT ft</th><th>TEMP °C</th><th>DWPT °C</th><th>DRCT</th><th>SKNT</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="note">Surface (2 m / 10 m) first, then each model level to 500 mb. HGHT ft MSL; DRCT degrees true; SKNT knots. ` +
-    (precise ? `Temperatures are stored to 0.1 °C and winds to within 0.25 kt, so the decimals and knots shown are real model values. Heights to the nearest 10 ft.`
+    (coarse ? `<span class="warnnote">Beyond F${pad(S.meta.point16.coarse_after, 3)} values are rounded to 0.5 °C and 1 kt (finer detail isn't meaningful this far out).</span> Heights to the nearest 10 ft.`
+      : precise ? `Temperatures are stored to 0.1 °C and winds to within 0.25 kt, so the decimals and knots shown are real model values. Heights to the nearest 10 ft.`
       : `<span class="warnnote">This run predates precise storage: values are rounded to about 0.4 °C and 1 kt.</span>`) +
     ` Use the time slider or ← → to change hour.</div>`;
 }

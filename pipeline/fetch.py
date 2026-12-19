@@ -2,6 +2,7 @@
 import re
 import time
 import logging
+import random
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
@@ -26,7 +27,9 @@ def session():
 
 
 # NOMADS blocks clients making more than ~120 requests/minute; stay under it.
-_RATE = {"nomads.ncep.noaa.gov": 0.6}
+_RATE = {"nomads.ncep.noaa.gov": 0.6,
+         "ecmwf-forecasts.s3.eu-central-1.amazonaws.com": 0.05,   # S3 answers 503 "slow down" if pushed
+         "data.ecmwf.int": 0.2}
 _last = {}
 _lock = threading.Lock()
 
@@ -45,9 +48,12 @@ def _throttle(url):
 
 
 def _get(url, headers=None, timeout=60, tries=4):
-    """GET with retries. Returns Response, or None for a definitive 404/403."""
+    """GET with retries. Returns Response, or None for a definitive 404/403.
+
+    "Slow down" answers (429/503) get extra, longer retries."""
     delay = 2
-    for attempt in range(tries):
+    attempt = 0
+    while attempt < tries:
         try:
             _throttle(url)
             r = session().get(url, headers=headers, timeout=timeout)
@@ -56,10 +62,15 @@ def _get(url, headers=None, timeout=60, tries=4):
             if r.status_code in (200, 206):
                 return r
             log.warning("HTTP %s for %s", r.status_code, url)
+            if r.status_code in (429, 503):
+                tries = max(tries, 7)                  # be patient with throttling
+                ra = r.headers.get("Retry-After", "")
+                delay = max(delay, int(ra) if ra.isdigit() else 0)
         except requests.RequestException as e:
             log.warning("request error %s: %s", url, e)
-        if attempt < tries - 1:
-            time.sleep(delay)
+        attempt += 1
+        if attempt < tries:
+            time.sleep(min(delay, 60) * (1 + 0.3 * random.random()))
             delay *= 2
     raise IOError(f"failed after {tries} tries: {url}")
 

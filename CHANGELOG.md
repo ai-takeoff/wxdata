@@ -13,7 +13,13 @@ detailed message.
     and winds aloft use the same precise data. Dewpoint comes from the model's
     own field where it publishes one (RRFS, RAP).
   - Packed with neighbor-based prediction, so the extra precision costs little
-    space (the first version added ~150 MB; this one is designed to fit).
+    space (the first version added ~150 MB).
+  - GFS beyond 5 days and ECMWF beyond 6 days are rounded to 0.5 °C and 1 kt
+    (noted in the Text tab); tenths aren't meaningful that far out.
+  - Size cap raised to 880 MB, still well under GitHub's 1 GB limit while a
+    new RRFS run arrives.
+- ECMWF downloads wait out "slow down" replies and fall back to ECMWF's own
+  server instead of failing.
 - **ECMWF added** (IFS, 0.25°, free open data under CC BY 4.0):
   - 00Z and 12Z runs, every 3 h to day 6, then every 6 h to day 15.
   - Maps, surface table, winds aloft and Skew-T.

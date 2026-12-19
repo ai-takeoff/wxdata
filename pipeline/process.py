@@ -172,7 +172,7 @@ class RunWork:
 # ---------------------------------------------------------------------------
 # precipitation: build run-total accumulation from whatever buckets exist
 # ---------------------------------------------------------------------------
-PROC_FMT = {"rrfs": 5, "gfs": 4, "rap": 4, "ecmwf": 3}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
+PROC_FMT = {"rrfs": 5, "gfs": 5, "rap": 4, "ecmwf": 3}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
 
 
 def fetch_entries(model, url):
@@ -358,9 +358,13 @@ def process_hour(rw, h, url, entries, url_for):
     for fi, name in enumerate(C.POINT_FIELDS):
         if name in out:
             rw.points[hi, fi] = quantize(out[name][::step, ::step], C.FIELDS[name])
+    coarse = h > rw.cfg.get("precise_hours", 10 ** 6)
     for fi, name in enumerate(C.POINT16_FIELDS):
         if name in out:
             a = out[name][::step, ::step] * C.POINT16_SCALE[name]
+            if coarse:      # long range: 0.5 C / 1 kt is all the forecast supports, and packs smaller
+                k = 5 if name.startswith("t") else 2
+                a = np.rint(a / k) * k
             q = np.clip(np.rint(np.nan_to_num(a, nan=0.0)), -32767, 32767).astype(np.int16)
             q[~np.isfinite(a)] = MISSING16
             rw.points16[hi, fi] = q
@@ -455,7 +459,8 @@ def write_meta(rw, nty, ntx):
         present=present,
         map_fields=[f for f in C.MAP_FIELDS if f in present],
         point_fields=C.POINT_FIELDS,
-        point16=dict(fields=C.POINT16_FIELDS, scale=C.POINT16_SCALE, missing=MISSING16, encoding="spatial-fieldmajor-zigzag-planes"),
+        point16=dict(fields=C.POINT16_FIELDS, scale=C.POINT16_SCALE, missing=MISSING16, encoding="spatial-fieldmajor-zigzag-planes",
+                     coarse_after=rw.cfg.get("precise_hours")),
         map_grid=dict(lat0=d["lat0"], lat1=d["lat1"], lon0=d["lon0"], lon1=d["lon1"],
                       res=rw.cfg["map_res"]),
         point_grid=dict(lat0=d["lat0"], lon0=d["lon0"], res=C.POINT_RES, ny=rw.pny, nx=rw.pnx,
@@ -547,7 +552,11 @@ def process_model(model, data_dir, work_dir, now, status):
             entries = None
             for t2 in [tmpl] + [s for s in C.sources_for(model) if s != tmpl]:
                 u = fmt_url(t2, dt, h)
-                entries = fetch_entries(model, u)
+                try:
+                    entries = fetch_entries(model, u)
+                except IOError as e:                 # source struggling: try the next one
+                    log.warning("%s: %s; trying next source", model, e)
+                    entries = None
                 if entries:
                     url, src = u, t2
                     break
