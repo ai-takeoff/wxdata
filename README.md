@@ -22,6 +22,12 @@ code, or name) or `lat,lon`. You get three views:
 - **Winds aloft:** FD-style table at 3,000 ft through FL390.
 - **Sounding:** a Skew-T.
 
+## Install on a phone (Android)
+
+The site is an installable web app (PWA). Open it in Chrome, then use the menu ⋮ → **Install app** (or **Add to Home screen**). It gets its own icon, opens full-screen, and updates itself automatically.
+
+**Favorites:** open any location and tap ☆ in its panel. The ★ button next to the search box lists saved locations; tapping one opens its sounding. Favorites are stored on each device.
+
 ## How it works
 
 There is no server to maintain. A GitHub Actions job runs every 30 minutes:

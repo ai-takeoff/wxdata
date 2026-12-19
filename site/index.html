@@ -6,6 +6,9 @@
 <title>WxData Forecast Viewer</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#18212e">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M4 20h18a5 5 0 1 0-2-9.6A7 7 0 0 0 7 13a4 4 0 0 0-3 7z' fill='%232563eb'/><path d='M8 25h16' stroke='%232563eb' stroke-width='2.5' stroke-linecap='round'/></svg>">
 </head>
 <body>
@@ -15,6 +18,7 @@
   <label class="ctl"><span>Run</span><select id="run"></select></label>
   <label class="ctl grow"><span>Product</span><select id="product"></select></label>
   <div class="search">
+    <button id="favbtn" class="favbtn" title="Favorite locations" aria-label="Favorite locations">&#9733;</button>
     <input id="search" type="search" placeholder="Airport or lat,lon" autocomplete="off" spellcheck="false" aria-label="Find airport or location">
     <div id="results" class="results" hidden></div>
   </div>
@@ -36,7 +40,10 @@
         <div id="ptitle" class="ptitle"></div>
         <div id="psub" class="psub"></div>
       </div>
-      <button id="pclose" class="icon" aria-label="Close">&times;</button>
+      <div class="phead-btns">
+        <button id="pfav" class="icon star" title="Add to favorites" aria-label="Add to favorites">&#9734;</button>
+        <button id="pclose" class="icon" aria-label="Close">&times;</button>
+      </div>
     </div>
     <div class="tabs" role="tablist">
       <button data-tab="sounding">Sounding</button>

@@ -781,8 +781,11 @@ async function selectPoint(lat, lon, label) {
   const g = S.meta && S.meta.point_grid;
   if (!g) return;
   if (lat < g.lat0 || lon < g.lon0 || lat > g.lat0 + (g.ny - 1) * g.res || lon > g.lon0 + (g.nx - 1) * g.res) return;
+  if (!label) { const f = getFavs().find((x) => x.k === favKey(lat, lon)); if (f) label = f.label; }
   S.point = { lat, lon, label };
+  updateFavStar();
   $("panel").hidden = false;
+  document.body.classList.add("panel-open");
   map.invalidateSize();
   requestDraw();
   saveHash();
@@ -842,7 +845,7 @@ function renderPanel() {
     body.innerHTML = `<div class="sound-wrap"><div class="seg2" role="group" aria-label="Height range">` +
       `<button data-range="low" class="${S.skewRange === "low" ? "on" : ""}">Surface to 500 mb (~18,000 ft)</button>` +
       `<button data-range="full" class="${S.skewRange === "full" ? "on" : ""}">Full (to 200 mb)</button></div>` +
-      `<canvas id="skewt" width="520" height="560"></canvas><div class="note" id="snote"></div><div id="slevels"></div></div>`;
+      `<canvas id="skewt" width="520" height="${skewH()}"></canvas><div class="note" id="snote"></div><div id="slevels"></div></div>`;
     body.querySelectorAll("[data-range]").forEach((b) => {
       b.onclick = () => { S.skewRange = b.dataset.range; store.set("skewRange", S.skewRange); renderPanel(); };
     });
@@ -1045,7 +1048,7 @@ function drawSkewT(hoverY) {
   const h = curHour(), hi = S.meta.hours.indexOf(h);
   const s = S.pdata.series;
   const low = S.skewRange === "low";
-  const dpr = window.devicePixelRatio || 1, W = 520, H = 560;
+  const dpr = window.devicePixelRatio || 1, W = 520, H = skewH();
   cv.width = W * dpr; cv.height = H * dpr;
   const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
@@ -1246,9 +1249,11 @@ function drawSkewT(hoverY) {
   }
 }
 
+// shorter chart on phones so the low levels fit on screen without scrolling
+const skewH = () => (window.innerWidth < 820 ? 430 : 560);
 function skewTHover(e) {
   const cv = e.currentTarget, r = cv.getBoundingClientRect();
-  drawSkewT((e.clientY - r.top) * (560 / r.height));
+  drawSkewT((e.clientY - r.top) * (skewH() / r.height));
 }
 
 function syncTabs() {
@@ -1264,7 +1269,7 @@ document.querySelectorAll(".tabs button").forEach((b) => {
     saveHash();
   };
 });
-$("pclose").onclick = () => { S.point = null; S.pdata = null; $("panel").hidden = true; map.invalidateSize(); requestDraw(); saveHash(); };
+$("pclose").onclick = () => { S.point = null; S.pdata = null; $("panel").hidden = true; document.body.classList.remove("panel-open"); map.invalidateSize(); requestDraw(); saveHash(); };
 
 // ---------------------------------------------------------------------------
 // search: airports (lazy-loaded) or "lat, lon"
@@ -1278,10 +1283,50 @@ function parseLatLon(q) {
   const m = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
   return m ? [+m[1], +m[2]] : null;
 }
+// ---- favorites (saved per device) ----
+const favKey = (lat, lon) => `${(+lat).toFixed(3)},${(+lon).toFixed(3)}`;
+function getFavs() { const f = store.get("favs", []); return Array.isArray(f) ? f : []; }
+function isFav(pt) { return !!pt && getFavs().some((f) => f.k === favKey(pt.lat, pt.lon)); }
+function toggleFav() {
+  const pt = S.point; if (!pt) return;
+  let favs = getFavs();
+  const k = favKey(pt.lat, pt.lon);
+  if (favs.some((f) => f.k === k)) favs = favs.filter((f) => f.k !== k);
+  else {
+    const label = pt.label || $("ptitle").textContent;
+    const code = pt.label && pt.label.includes(" · ") ? pt.label.split(" · ")[0] : "📍";
+    favs.push({ k, lat: pt.lat, lon: pt.lon, label, code, name: pt.label ? pt.label.split(" · ").slice(1).join(" · ") : label });
+  }
+  store.set("favs", favs);
+  updateFavStar();
+}
+function updateFavStar() {
+  const on = isFav(S.point), b = $("pfav");
+  b.innerHTML = on ? "&#9733;" : "&#9734;";
+  b.classList.toggle("on", on);
+  b.title = on ? "Remove from favorites" : "Add to favorites";
+}
+$("pfav").onclick = toggleFav;
+function showFavs() {
+  const favs = getFavs(), box = $("results");
+  searchHits = favs.map((f) => ({ ll: [f.lat, f.lon], label: f.name || f.label, code: f.code, fav: f }));
+  searchSel = 0;
+  box.innerHTML = favs.length
+    ? `<div class="rhead">Favorites</div>` + searchHits.map((h, i) => `<div data-i="${i}" class="${i ? "" : "sel"}"><b>${h.code}</b><span>${h.label}</span></div>`).join("")
+    : `<div class="rhead">No favorites yet</div><div><span>Open a location and tap ☆ in its panel to save it here.</span></div>`;
+  box.hidden = false;
+  box.querySelectorAll("div[data-i]").forEach((d) => { d.onmousedown = (e) => { e.preventDefault(); pickHit(+d.dataset.i); }; });
+}
+$("favbtn").onmousedown = (e) => {
+  e.preventDefault();
+  if (!$("results").hidden && !$("search").value.trim()) { $("results").hidden = true; return; }
+  $("search").value = ""; $("search").focus(); showFavs();
+};
+
 async function doSearch() {
   const q = $("search").value.trim();
   const box = $("results");
-  if (!q) { box.hidden = true; return; }
+  if (!q) { if (document.activeElement === $("search")) showFavs(); else box.hidden = true; return; }
   const ll = parseLatLon(q);
   if (ll) { searchHits = [{ ll, label: `${ll[0]}, ${ll[1]}`, code: "↵" }]; }
   else {
@@ -1310,9 +1355,10 @@ function pickHit(i) {
   $("search").value = h.code !== "↵" ? h.code : h.label;
   $("search").blur();
   map.setView(h.ll, Math.max(map.getZoom(), 7));
+  if (h.fav) { $("search").value = h.fav.code === "📍" ? "" : h.fav.code; selectPoint(h.fav.lat, h.fav.lon, h.fav.label); return; }
   selectPoint(h.ll[0], h.ll[1], h.code !== "↵" ? `${h.code} · ${h.label}` : null);
 }
-$("search").addEventListener("focus", ensureAirports);
+$("search").addEventListener("focus", () => { ensureAirports(); if (!$("search").value.trim()) showFavs(); });
 $("search").addEventListener("input", doSearch);
 $("search").addEventListener("blur", () => setTimeout(() => { $("results").hidden = true; }, 150));
 $("search").addEventListener("keydown", (e) => {
@@ -1435,3 +1481,8 @@ async function boot() {
   }, 5 * 60e3);
 }
 boot();
+
+// installable app (PWA): network-first service worker, see sw.js
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
