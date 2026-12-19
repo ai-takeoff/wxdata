@@ -1,7 +1,7 @@
-# WxData — RRFS / GFS / RAP forecast viewer
+# WxData — RRFS / GFS / ECMWF / RAP forecast viewer
 
 A small, self-maintaining replacement for the model pages of TwisterData,
-built after NOAA retired the NAM on 3 Nov 2026. It shows three NOAA models over
+built after NOAA retired the NAM on 3 Nov 2026. It shows three NOAA models plus ECMWF over
 CONUS and southern Canada (Toronto, Ottawa, Montreal) as maps and as point
 forecasts anywhere you click.
 
@@ -78,7 +78,7 @@ delays are not failures: the job simply catches up on the next run.
 
 ## Using it
 
-- **Model:** use the RRFS / GFS / RAP buttons. Switching models keeps the same valid time.
+- **Model:** use the RRFS / GFS / ECMWF / RAP buttons. Switching models keeps the same valid time.
 - **Run:** the newest run is chosen automatically, and older runs stay selectable. A run still coming in shows how many hours are available.
 - **Time:** use the slider, the arrow buttons, or the ← / → keys. Space plays an animation.
 - **Location:** search box, click the map, or the CONUS / NE / Lakes shortcuts.
@@ -91,7 +91,7 @@ documented formats, not against live data:
 
 - **Ceiling.**
   - RRFS has a dedicated `CEIL` field, used as AGL.
-  - For GFS and RAP the code detects automatically whether the ceiling field is MSL or AGL. The method used is shown under the point table.
+  - For GFS and RAP the code detects automatically whether the ceiling field is MSL or AGL (ECMWF's free data has no ceiling). The method used is shown under the point table.
   - Compare it against a few METARs.
 - **RRFS file location on AWS** (`noaa-rrfs-ops-pds`). If the 13 km North America files turn out not to be mirrored there, the job falls back to NOMADS automatically.
 

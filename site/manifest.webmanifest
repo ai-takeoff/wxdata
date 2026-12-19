@@ -1,7 +1,7 @@
 {
   "name": "WxData Forecast Viewer",
   "short_name": "WxData",
-  "description": "RRFS, GFS and RAP forecast maps and soundings for CONUS and southern Canada.",
+  "description": "RRFS, GFS, ECMWF and RAP forecast maps and soundings for CONUS and southern Canada.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

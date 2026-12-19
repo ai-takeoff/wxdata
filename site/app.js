@@ -1,4 +1,4 @@
-/* WxData viewer — RRFS / GFS / RAP model data, rendered client-side.
+/* WxData viewer — RRFS / GFS / ECMWF / RAP model data, rendered client-side.
  * Data format: see pipeline/process.py. Map grids are 8-bit, gradient-predicted,
  * gzipped; point tiles are 8-bit [hour][field][16][16] gzipped. */
 "use strict";
