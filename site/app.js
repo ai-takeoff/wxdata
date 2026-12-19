@@ -891,16 +891,30 @@ async function loadPoint() {
   });
   // precise (16-bit) temperature, dewpoint and wind: see encode16 in pipeline/process.py
   if (bytes16 && meta.point16) {
-    const P = meta.point16, n16 = P.fields.length, N = nh * n16 * T * T, stride = n16 * T * T;
+    const P = meta.point16, n16 = P.fields.length, N = nh * n16 * T * T;
+    const res = (k) => { const z = bytes16[k] | (bytes16[N + k] << 8); return (z >>> 1) ^ -(z & 1); };
+    const wrap = (x) => ((x + 32768) & 0xffff) - 32768;
     P.fields.forEach((f, fi) => {
       const a = new Float32Array(nh), sc = P.scale[f];
-      let v = 0;
-      for (let hi = 0; hi < nh; hi++) {
-        const k = ((hi * n16 + fi) * T + j) * T + i;
-        const z = bytes16[k] | (bytes16[N + k] << 8);
-        const d = (z >>> 1) ^ -(z & 1);
-        v = hi === 0 ? d : ((v + d + 32768) & 0xffff) - 32768;
-        a[hi] = v === P.missing ? NaN : v / sc;
+      if (P.encoding === "spatial-fieldmajor-zigzag-planes") {
+        // undo spatial prediction for rows 0..j, columns 0..i of this field's block, hour by hour
+        const blk = new Int32Array(T * T);
+        for (let hi = 0; hi < nh; hi++) {
+          const base = (fi * nh + hi) * T * T;
+          for (let jj = 0; jj <= j; jj++) for (let ii = 0; ii <= i; ii++) {
+            const L = ii ? blk[jj * T + ii - 1] : 0, U = jj ? blk[(jj - 1) * T + ii] : 0, UL = ii && jj ? blk[(jj - 1) * T + ii - 1] : 0;
+            blk[jj * T + ii] = wrap(res(base + jj * T + ii) + (ii && jj ? L + U - UL : ii ? L : jj ? U : 0));
+          }
+          const v = blk[j * T + i];
+          a[hi] = v === P.missing ? NaN : v / sc;
+        }
+      } else {                                         // older runs: hour-delta layout
+        let v = 0;
+        for (let hi = 0; hi < nh; hi++) {
+          const d = res(((hi * n16 + fi) * T + j) * T + i);
+          v = hi === 0 ? d : wrap(v + d);
+          a[hi] = v === P.missing ? NaN : v / sc;
+        }
       }
       series[f] = a;
     });
@@ -909,7 +923,6 @@ async function loadPoint() {
       if (!t || !td) continue;
       series[`rh_${p}`] = t.map((x, k) => 100 * esat(td[k]) / esat(x));
     }
-    void stride;
   }
   S.pdata = { series, glat, glon };
   const elev = series.hgtsfc ? series.hgtsfc.find((x) => isFinite(x)) : NaN;
@@ -1004,7 +1017,7 @@ function textSounding() {
     ` · ${S.pdata.glat.toFixed(2)}, ${S.pdata.glon.toFixed(2)}</div>` +
     `<table class="pt tx"><thead><tr><th>HGHT ft</th><th>TEMP °C</th><th>DWPT °C</th><th>DRCT</th><th>SKNT</th></tr></thead><tbody>${rows}</tbody></table>` +
     `<div class="note">Surface (2 m / 10 m) first, then each model level to 500 mb. HGHT ft MSL; DRCT degrees true; SKNT knots. ` +
-    (precise ? `Temperatures are stored to 0.1 °C and winds to 0.2 kt, so the decimals and knots shown are real model values. Heights to the nearest 10 ft.`
+    (precise ? `Temperatures are stored to 0.1 °C and winds to within 0.25 kt, so the decimals and knots shown are real model values. Heights to the nearest 10 ft.`
       : `<span class="warnnote">This run predates precise storage: values are rounded to about 0.4 °C and 1 kt.</span>`) +
     ` Use the time slider or ← → to change hour.</div>`;
 }

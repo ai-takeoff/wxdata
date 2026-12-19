@@ -8,10 +8,12 @@ detailed message.
 - **Text sounding tab**, TwisterData style, one tap from any point:
   - HGHT (ft MSL), TEMP and DWPT to 0.1 °C, DRCT and SKNT, surface to 500 mb.
   - **Precise storage:** temperature and dewpoint are now stored to 0.1 °C and
-    winds to 0.2 kt (previously about 0.4 °C and 1 kt), at the surface and every
-    sounding level, so the decimals are real model values. The Skew-T, level
-    table and winds aloft use the same precise data. Dewpoint comes from the
-    model's own field where it publishes one (RRFS, RAP).
+    winds to within 0.25 kt (previously about 0.4 °C and 1 kt), from the surface
+    to 500 mb, so the decimals are real model values. The Skew-T, level table
+    and winds aloft use the same precise data. Dewpoint comes from the model's
+    own field where it publishes one (RRFS, RAP).
+  - Packed with neighbor-based prediction, so the extra precision costs little
+    space (the first version added ~150 MB; this one is designed to fit).
 - **ECMWF added** (IFS, 0.25°, free open data under CC BY 4.0):
   - 00Z and 12Z runs, every 3 h to day 6, then every 6 h to day 15.
   - Maps, surface table, winds aloft and Skew-T.

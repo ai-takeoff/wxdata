@@ -20,7 +20,7 @@ water and CAPE; wind, temperature, dewpoint and RH with heights at
 **Point forecast:** click the map, or search an airport (ICAO, FAA or IATA
 code, or name) or `lat,lon`. You get four views:
 - **Sounding:** a Skew-T with parcel, cloud and icing bands, and a level table.
-- **Text:** a TwisterData-style text sounding (HGHT ft, TEMP, DWPT, DRCT, SKNT) from the surface to 500 mb. Temperatures and winds are stored to 0.1 °C and 0.2 kt, so the precision shown is real.
+- **Text:** a TwisterData-style text sounding (HGHT ft, TEMP, DWPT, DRCT, SKNT) from the surface to 500 mb. Temperatures are stored to 0.1 °C and winds to within 0.25 kt, so the precision shown is real.
 - **Surface table:** T/Td, wind, ceiling, visibility (MVFR/IFR/LIFR colors), MSLP, precipitation, reflectivity, freezing level, CAPE.
 - **Winds aloft:** FD-style table at 3,000 ft through FL390.
 

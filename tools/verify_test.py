@@ -6,7 +6,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, ".")
-from pipeline.process import dequantize, decode_map  # noqa: E402
+from pipeline.process import dequantize, decode_map, decode16  # noqa: E402
 
 data = sys.argv[1]
 run = sys.argv[2]
@@ -76,19 +76,14 @@ for model in ("rrfs", "gfs", "rap", "ecmwf"):
     lat_p, lon_p = pg["lat0"] + iy * pg["res"], pg["lon0"] + ix * pg["res"]
     # precise 16-bit point data (see encode16 in pipeline/process.py)
     P = meta["point16"]; nh, n16 = len(meta["hours"]), len(P["fields"])
-    b = np.frombuffer(gzip.open(f"{data}/{model}/{run}/points/{ty}_{tx}.p16.gz").read(), np.uint8)
-    N = nh * n16 * T * T
-    z = (b[:N].astype(np.int64) | (b[N:].astype(np.int64) << 8))
-    d = (z >> 1) ^ -(z & 1)
-    q = np.cumsum(d.reshape(nh, n16, T, T), axis=0)
-    q = ((q + 32768) % 65536) - 32768
+    q = decode16(gzip.open(f"{data}/{model}/{run}/points/{ty}_{tx}.p16.gz").read(), nh, n16, T)
 
     def p16(name):
         v = q[hi, P["fields"].index(name), iy % T, ix % T]
         return np.nan if v == P["missing"] else v / P["scale"][name]
     for name, exp, tol in (("t2m", 288 - 0.8 * (lat_p - 35) - 273.15, 0.06),
-                           ("u_500", 30 * np.cos(np.radians(3 * (lat_p - 40))) * KT, 0.12),
-                           ("v_500", 10 * np.sin(np.radians(2 * (lon_p + 95))) * KT, 0.12),
+                           ("u_500", 30 * np.cos(np.radians(3 * (lat_p - 40))) * KT, 0.27),
+                           ("v_500", 10 * np.sin(np.radians(2 * (lon_p + 95))) * KT, 0.27),
                            ("t_850", 288 - 6.5 * STD850 / 1000 - 273.15, 0.06)):
         v = p16(name)
         good = abs(v - exp) <= tol

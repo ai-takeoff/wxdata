@@ -26,7 +26,7 @@ from .gridding import Message, Regridder
 log = logging.getLogger("process")
 
 T0 = time.time()
-TILE_FMT = 3
+TILE_FMT = 4
 MISSING16 = -32768    # missing value in 16-bit point data          # bump to force point tiles to be rewritten
 
 
@@ -172,7 +172,7 @@ class RunWork:
 # ---------------------------------------------------------------------------
 # precipitation: build run-total accumulation from whatever buckets exist
 # ---------------------------------------------------------------------------
-PROC_FMT = {"rrfs": 4, "gfs": 3, "rap": 3, "ecmwf": 2}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
+PROC_FMT = {"rrfs": 5, "gfs": 4, "rap": 4, "ecmwf": 3}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
 
 
 def fetch_entries(model, url):
@@ -400,16 +400,36 @@ def write_tiles(rw):
 
 
 def encode16(full):
-    """Hour-to-hour difference, zigzag, then low bytes followed by high bytes.
-
-    Differences between hours are small, so the high-byte plane is nearly all
-    zeros and gzip shrinks it to almost nothing. The viewer reverses this."""
-    d = full.astype(np.int32)
-    d[1:] = d[1:] - d[:-1]
+    """Precise point tile packing (the viewer reverses it in loadPoint):
+    1. spatial prediction within each 16x16 block: residual = value - (left + up - upleft);
+       neighbouring grid points are close, so residuals are small numbers
+    2. field-major order [field][hour][row][col], so similar data sits together
+    3. zigzag (small +/- -> small unsigned), then all low bytes followed by all high bytes;
+       the high-byte plane is nearly all zeros and gzip shrinks it to almost nothing."""
+    x = full.astype(np.int32)
+    pred = np.zeros_like(x)
+    pred[..., :, 1:] += x[..., :, :-1]
+    pred[..., 1:, :] += x[..., :-1, :]
+    pred[..., 1:, 1:] -= x[..., :-1, :-1]
+    d = x - pred
     d = ((d + 32768) % 65536) - 32768                 # wrap to int16 range
-    z = ((d << 1) ^ (d >> 31)) & 0xFFFF               # zigzag: small +/- -> small unsigned
-    z = z.astype(np.uint16)
+    d = d.transpose(1, 0, 2, 3)                       # field-major
+    z = (((d << 1) ^ (d >> 31)) & 0xFFFF).astype(np.uint16)
     return np.concatenate([(z & 0xFF).astype(np.uint8).ravel(), (z >> 8).astype(np.uint8).ravel()])
+
+
+def decode16(buf, nh, nf, T):
+    """Inverse of encode16 (used by tests)."""
+    b = np.frombuffer(buf, np.uint8)
+    n = nh * nf * T * T
+    z = b[:n].astype(np.int64) | (b[n:].astype(np.int64) << 8)
+    d = ((z >> 1) ^ -(z & 1)).reshape(nf, nh, T, T).transpose(1, 0, 2, 3)
+    x = np.zeros_like(d)
+    for j in range(T):
+        for i in range(T):
+            p = (x[..., j, i - 1] if i else 0) + (x[..., j - 1, i] if j else 0) - (x[..., j - 1, i - 1] if i and j else 0)
+            x[..., j, i] = ((d[..., j, i] + p + 32768) % 65536) - 32768
+    return x
 
 
 def write_tile16(rw, ty, tx, pdir):
@@ -435,7 +455,7 @@ def write_meta(rw, nty, ntx):
         present=present,
         map_fields=[f for f in C.MAP_FIELDS if f in present],
         point_fields=C.POINT_FIELDS,
-        point16=dict(fields=C.POINT16_FIELDS, scale=C.POINT16_SCALE, missing=MISSING16, encoding="hour-delta-zigzag-planes"),
+        point16=dict(fields=C.POINT16_FIELDS, scale=C.POINT16_SCALE, missing=MISSING16, encoding="spatial-fieldmajor-zigzag-planes"),
         map_grid=dict(lat0=d["lat0"], lat1=d["lat1"], lon0=d["lon0"], lon1=d["lon1"],
                       res=rw.cfg["map_res"]),
         point_grid=dict(lat0=d["lat0"], lon0=d["lon0"], res=C.POINT_RES, ny=rw.pny, nx=rw.pnx,

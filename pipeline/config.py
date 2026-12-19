@@ -167,12 +167,18 @@ FIELDS.update(_level_fields())
 #    dewpoint to 0.1 C, wind components to 0.2 kt. These drive the text sounding
 #    and Skew-T, where small differences matter (ridge soaring).
 #  - everything else, 8-bit as for maps (heights to ~10 ft, precip, ceiling...).
-PRECISE_SCALE = {"t": 10, "td": 10, "u": 5, "v": 5}
+# Temperature/dewpoint in 0.1 C steps; wind components in 0.5 kt steps (worst-case
+# error 0.25 kt, well under the whole knots displayed). Precise data covers the
+# surface to 500 mb, where it matters for flying; levels above stay 8-bit.
+PRECISE_SCALE = {"t": 10, "td": 10, "u": 2, "v": 2}
+PRECISE_LEVELS = [p for p in POINT_LEVELS if p >= 500]
+UPPER_LEVELS = [p for p in POINT_LEVELS if p < 500]
 POINT16_FIELDS = ["t2m", "td2m", "u10", "v10"] + [
-    f"{v}_{p}" for p in POINT_LEVELS for v in ("t", "td", "u", "v")]
+    f"{v}_{p}" for p in PRECISE_LEVELS for v in ("t", "td", "u", "v")]
 POINT16_SCALE = {f: PRECISE_SCALE[f.split("_")[0] if "_" in f else {"t2m": "t", "td2m": "td", "u10": "u", "v10": "v"}[f]]
                  for f in POINT16_FIELDS}
-POINT_FIELDS = [f for f in SFC_FIELDS if f not in ("t2m", "td2m", "u10", "v10")] + [f"hgt_{p}" for p in POINT_LEVELS]
+POINT_FIELDS = [f for f in SFC_FIELDS if f not in ("t2m", "td2m", "u10", "v10")] + [f"hgt_{p}" for p in POINT_LEVELS] + [
+    f"{v}_{p}" for p in UPPER_LEVELS for v in ("t", "rh", "u", "v")]
 _UNUSED_MAPS = {"t_250", "t_300", "rh_250"}     # no viewer product draws these
 MAP_FIELDS = [f for f in SFC_FIELDS if f != "hgtsfc"] + [
     f"{v}_{p}" for p in MAP_LEVELS for v in ("hgt", "t", "rh", "u", "v") if f"{v}_{p}" not in _UNUSED_MAPS]
