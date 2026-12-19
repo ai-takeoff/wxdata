@@ -20,6 +20,7 @@ detailed message.
 - **Phone layout**: the open panel takes most of the screen and the Skew-T is
   shorter, so the whole sounding from the surface to 18,000 ft fits.
 - README: QR code and install steps for every device; this changelog.
+- README and app description now list ECMWF alongside the NOAA models.
 
 ## 2026-12-18
 - **Detailed Skew-T** (now the default view):
