@@ -796,7 +796,8 @@ async function openAbout() {
     if (!r) return `<tr><td>${info.short}</td><td colspan="2">no data yet</td></tr>`;
     const end = new Date(new Date(r.init).getTime() + Math.max(...r.available) * 3600e3);
     return `<tr><td><b>${info.short}</b></td><td>${pad(+r.run.slice(8, 10))}Z ${DAYS[new Date(r.init).getUTCDay()]}` +
-      `${r.complete ? "" : ` <span class="warnnote">(${r.available.length}/${r.nhours} hrs)</span>`}</td><td>to ${fmtZ(end)}</td></tr>`;
+      `${r.complete ? "" : ` <span class="warnnote">(${r.available.length}/${r.nhours} hrs)</span>`}</td>` +
+      `<td>to ${DAYS[end.getUTCDay()]} ${end.getUTCDate()} ${MONS[end.getUTCMonth()]} ${pad(end.getUTCHours())}Z</td></tr>`;
   }).join("") : "";
   $("about-body").innerHTML =
     `<p>Forecast maps, soundings and point forecasts from RRFS (the NAM replacement), GFS, ECMWF and RAP ` +
