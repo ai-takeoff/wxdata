@@ -26,7 +26,8 @@ from .gridding import Message, Regridder
 log = logging.getLogger("process")
 
 T0 = time.time()
-TILE_FMT = 2          # bump to force point tiles to be rewritten
+TILE_FMT = 3
+MISSING16 = -32768    # missing value in 16-bit point data          # bump to force point tiles to be rewritten
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +139,16 @@ class RunWork:
         if not os.path.exists(ppath):
             self.points = np.lib.format.open_memmap(ppath, mode="w+", dtype=np.uint8, shape=shape)
             self.points[:] = 255
+        shape16 = (len(self.hours), len(C.POINT16_FIELDS), self.pny, self.pnx)
+        p16 = os.path.join(self.wdir, "points16.npy")
+        if os.path.exists(p16):
+            self.points16 = np.load(p16, mmap_mode="r+")
+            if self.points16.shape != shape16:
+                del self.points16
+                os.remove(p16)
+        if not os.path.exists(p16):
+            self.points16 = np.lib.format.open_memmap(p16, mode="w+", dtype=np.int16, shape=shape16)
+            self.points16[:] = MISSING16
         self.regridders = {}
 
     @staticmethod
@@ -147,6 +158,7 @@ class RunWork:
 
     def save(self):
         self.points.flush()
+        self.points16.flush()
         write_json(self.state_path, self.state)
 
     def regridder(self, msg):
@@ -160,7 +172,7 @@ class RunWork:
 # ---------------------------------------------------------------------------
 # precipitation: build run-total accumulation from whatever buckets exist
 # ---------------------------------------------------------------------------
-PROC_FMT = {"rrfs": 3, "gfs": 2, "rap": 2}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
+PROC_FMT = {"rrfs": 4, "gfs": 3, "rap": 3, "ecmwf": 2}   # bump to reprocess a model's runs after a pipeline change   # bump to reprocess a model's runs after a pipeline change
 
 
 def fetch_entries(model, url):
@@ -277,6 +289,10 @@ def process_hour(rw, h, url, entries, url_for):
                 put(f"t_{p}", rg.apply(nat[f"t_{p}"] - 273.15))
             if f"rh_{p}" in nat:
                 put(f"rh_{p}", rg.apply(nat[f"rh_{p}"]))
+            if f"td_{p}" in nat:
+                put(f"td_{p}", rg.apply(nat[f"td_{p}"] - 273.15))
+            elif f"t_{p}" in nat and f"rh_{p}" in nat:
+                put(f"td_{p}", rg.apply(dewpoint_c(nat[f"t_{p}"] - 273.15, nat[f"rh_{p}"])))
         if "mslp" in nat:
             put("mslp", rg.apply(nat["mslp"] / 100.0))
         if "refc" in nat:
@@ -342,6 +358,12 @@ def process_hour(rw, h, url, entries, url_for):
     for fi, name in enumerate(C.POINT_FIELDS):
         if name in out:
             rw.points[hi, fi] = quantize(out[name][::step, ::step], C.FIELDS[name])
+    for fi, name in enumerate(C.POINT16_FIELDS):
+        if name in out:
+            a = out[name][::step, ::step] * C.POINT16_SCALE[name]
+            q = np.clip(np.rint(np.nan_to_num(a, nan=0.0)), -32767, 32767).astype(np.int16)
+            q[~np.isfinite(a)] = MISSING16
+            rw.points16[hi, fi] = q
     present = set(rw.state["present"]) | set(out)
     rw.state["present"] = sorted(present)
     if h not in rw.state["done"]:
@@ -373,20 +395,47 @@ def write_tiles(rw):
             with open(path + ".tmp", "wb") as f:
                 f.write(gzip.compress(enc.tobytes(), compresslevel=9, mtime=0))
             os.replace(path + ".tmp", path)
+            write_tile16(rw, ty, tx, pdir)
     return nty, ntx
+
+
+def encode16(full):
+    """Hour-to-hour difference, zigzag, then low bytes followed by high bytes.
+
+    Differences between hours are small, so the high-byte plane is nearly all
+    zeros and gzip shrinks it to almost nothing. The viewer reverses this."""
+    d = full.astype(np.int32)
+    d[1:] = d[1:] - d[:-1]
+    d = ((d + 32768) % 65536) - 32768                 # wrap to int16 range
+    z = ((d << 1) ^ (d >> 31)) & 0xFFFF               # zigzag: small +/- -> small unsigned
+    z = z.astype(np.uint16)
+    return np.concatenate([(z & 0xFF).astype(np.uint8).ravel(), (z >> 8).astype(np.uint8).ravel()])
+
+
+def write_tile16(rw, ty, tx, pdir):
+    T = C.TILE
+    blk = rw.points16[:, :, ty * T:(ty + 1) * T, tx * T:(tx + 1) * T]
+    path = os.path.join(pdir, f"{ty}_{tx}.p16.gz")
+    full = np.full(blk.shape[:2] + (T, T), MISSING16, np.int16)
+    full[:, :, :blk.shape[2], :blk.shape[3]] = blk
+    with open(path + ".tmp", "wb") as f:
+        f.write(gzip.compress(encode16(full).tobytes(), compresslevel=9, mtime=0))
+    os.replace(path + ".tmp", path)
 
 
 def write_meta(rw, nty, ntx):
     d = C.DOMAIN
-    present = [f for f in C.POINT_FIELDS if f in rw.state["present"]]
+    known = list(dict.fromkeys(C.POINT_FIELDS + C.POINT16_FIELDS + C.MAP_FIELDS))
+    present = [f for f in known if f in rw.state["present"]]
     meta = dict(
         model=rw.model, run=rw.rid, init=rw.dt.strftime("%Y-%m-%dT%H:00:00Z"),
         hours=rw.hours, available=rw.state["done"],
         complete=len(rw.state["done"]) == len(rw.hours),
-        fields={f: C.FIELDS[f] for f in C.POINT_FIELDS},
+        fields={f: C.FIELDS[f] for f in dict.fromkeys(C.POINT_FIELDS + C.MAP_FIELDS)},
         present=present,
         map_fields=[f for f in C.MAP_FIELDS if f in present],
         point_fields=C.POINT_FIELDS,
+        point16=dict(fields=C.POINT16_FIELDS, scale=C.POINT16_SCALE, missing=MISSING16, encoding="hour-delta-zigzag-planes"),
         map_grid=dict(lat0=d["lat0"], lat1=d["lat1"], lon0=d["lon0"], lon1=d["lon1"],
                       res=rw.cfg["map_res"]),
         point_grid=dict(lat0=d["lat0"], lon0=d["lon0"], res=C.POINT_RES, ny=rw.pny, nx=rw.pnx,

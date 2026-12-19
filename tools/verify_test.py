@@ -11,6 +11,7 @@ from pipeline.process import dequantize, decode_map  # noqa: E402
 data = sys.argv[1]
 run = sys.argv[2]
 KT = 1.943844
+STD850 = round(44330.8 * (1 - (850 / 1013.25) ** 0.190263))
 ok = True
 
 
@@ -71,17 +72,28 @@ for model in ("rrfs", "gfs", "rap", "ecmwf"):
     pg = meta["point_grid"]
     iy = round((40.80 - pg["lat0"]) / pg["res"]); ix = round((-74.42 - pg["lon0"]) / pg["res"])
     ty, tx, T = iy // pg["tile"], ix // pg["tile"], pg["tile"]
-    raw = gzip.open(f"{data}/{model}/{run}/points/{ty}_{tx}.bin.gz").read()
-    arr = np.frombuffer(raw, np.uint8).reshape(len(meta["hours"]), len(meta["point_fields"]), T, T)
-    arr = (np.cumsum(arr.astype(np.int64), axis=0) % 256).astype(np.uint8)   # undo hour-delta
     hi = meta["hours"].index(9)
     lat_p, lon_p = pg["lat0"] + iy * pg["res"], pg["lon0"] + ix * pg["res"]
-    fi = meta["point_fields"].index("t2m")
-    v = dequantize(arr[hi, fi, iy % T, ix % T:ix % T + 1], F["t2m"])[0]
-    exp = 288 - 0.8 * (lat_p - 35) - 273.15
-    good = abs(v - exp) < 0.5
-    ok &= good
-    print(f"  {'ok  ' if good else 'FAIL'} point t2m at {lat_p},{lon_p}: {v:.2f} vs {exp:.2f}")
+    # precise 16-bit point data (see encode16 in pipeline/process.py)
+    P = meta["point16"]; nh, n16 = len(meta["hours"]), len(P["fields"])
+    b = np.frombuffer(gzip.open(f"{data}/{model}/{run}/points/{ty}_{tx}.p16.gz").read(), np.uint8)
+    N = nh * n16 * T * T
+    z = (b[:N].astype(np.int64) | (b[N:].astype(np.int64) << 8))
+    d = (z >> 1) ^ -(z & 1)
+    q = np.cumsum(d.reshape(nh, n16, T, T), axis=0)
+    q = ((q + 32768) % 65536) - 32768
+
+    def p16(name):
+        v = q[hi, P["fields"].index(name), iy % T, ix % T]
+        return np.nan if v == P["missing"] else v / P["scale"][name]
+    for name, exp, tol in (("t2m", 288 - 0.8 * (lat_p - 35) - 273.15, 0.06),
+                           ("u_500", 30 * np.cos(np.radians(3 * (lat_p - 40))) * KT, 0.12),
+                           ("v_500", 10 * np.sin(np.radians(2 * (lon_p + 95))) * KT, 0.12),
+                           ("t_850", 288 - 6.5 * STD850 / 1000 - 273.15, 0.06)):
+        v = p16(name)
+        good = abs(v - exp) <= tol
+        ok &= good
+        print(f"  {'ok  ' if good else 'FAIL'} precise {name} at {lat_p},{lon_p}: {v:.2f} vs {exp:.2f} (tol {tol})")
 
 # terrain height at a mountain point (40N 110W: 2500 m in the test data); ECMWF derives it from pressure
 for model in ("rrfs", "gfs", "rap", "ecmwf"):

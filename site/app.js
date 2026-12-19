@@ -668,7 +668,7 @@ function updateValid() {
   $("valid").innerHTML = `F${pad(h, 3)} · ${fmtZ(d)} <small>(${fmtLocal(d)} local)</small>`;
   updateRunNote();
   $("hour").value = S.hourIdx;
-  if (S.point) highlightRow();
+  if (S.point) { highlightRow(); if (S.tab === "text" && S.pdata) renderPanel(); }
 }
 
 // ---------------------------------------------------------------------------
@@ -862,8 +862,17 @@ async function loadPoint() {
     tileCache.set(key, tile);
     tile.catch(() => tileCache.m.delete(key));
   }
-  let bytes;
-  try { bytes = await tile; } catch (e) { $("pbody").innerHTML = `<div class="note">Could not load point data: ${e.message}</div>`; return; }
+  let tile16 = null;
+  if (meta.point16) {
+    tile16 = tileCache.get(key + "/16");
+    if (!tile16) {
+      tile16 = fetchGz(`${DATA}/${S.model}/${S.run}/points/${ty}_${tx}.p16.gz?v=${meta.available.length}`).catch((e) => (e.status === 404 ? null : Promise.reject(e)));
+      tileCache.set(key + "/16", tile16);
+      tile16.catch(() => tileCache.m.delete(key + "/16"));
+    }
+  }
+  let bytes, bytes16 = null;
+  try { [bytes, bytes16] = await Promise.all([tile, tile16]); } catch (e) { $("pbody").innerHTML = `<div class="note">Could not load point data: ${e.message}</div>`; return; }
   if (pt !== S.point || meta !== S.meta) return;
   if (!bytes) { $("pbody").innerHTML = `<div class="note">This model has no data at this location.</div>`; $("psub").textContent = ""; return; }
   const T = g.tile, nf = meta.point_fields.length, nh = meta.hours.length;
@@ -880,6 +889,28 @@ async function loadPoint() {
     for (let hi = 0; hi < nh; hi++) a[hi] = luts[fi][bytes[((hi * nf + fi) * T + j) * T + i]];
     series[f] = a;
   });
+  // precise (16-bit) temperature, dewpoint and wind: see encode16 in pipeline/process.py
+  if (bytes16 && meta.point16) {
+    const P = meta.point16, n16 = P.fields.length, N = nh * n16 * T * T, stride = n16 * T * T;
+    P.fields.forEach((f, fi) => {
+      const a = new Float32Array(nh), sc = P.scale[f];
+      let v = 0;
+      for (let hi = 0; hi < nh; hi++) {
+        const k = ((hi * n16 + fi) * T + j) * T + i;
+        const z = bytes16[k] | (bytes16[N + k] << 8);
+        const d = (z >>> 1) ^ -(z & 1);
+        v = hi === 0 ? d : ((v + d + 32768) & 0xffff) - 32768;
+        a[hi] = v === P.missing ? NaN : v / sc;
+      }
+      series[f] = a;
+    });
+    for (const p of meta.levels) {                    // humidity from the precise T and Td
+      const t = series[`t_${p}`], td = series[`td_${p}`];
+      if (!t || !td) continue;
+      series[`rh_${p}`] = t.map((x, k) => 100 * esat(td[k]) / esat(x));
+    }
+    void stride;
+  }
   S.pdata = { series, glat, glon };
   const elev = series.hgtsfc ? series.hgtsfc.find((x) => isFinite(x)) : NaN;
   $("psub").textContent = `${S.index.models[S.model].short} ${fmtRun(S.run, true)} · grid point ${glat.toFixed(2)}, ${glon.toFixed(2)}` +
@@ -897,6 +928,7 @@ function renderPanel() {
   const body = $("pbody");
   if (S.tab === "table") body.innerHTML = surfaceTable();
   else if (S.tab === "aloft") body.innerHTML = aloftTable();
+  else if (S.tab === "text") body.innerHTML = textSounding();
   else {
     body.innerHTML = `<div class="sound-wrap"><div class="seg2" role="group" aria-label="Height range">` +
       `<button data-range="low" class="${S.skewRange === "low" ? "on" : ""}">Surface to 500 mb (~18,000 ft)</button>` +
@@ -954,6 +986,27 @@ function profileFreezing(hi) {
     if (a.t > 0 && b.t <= 0) return (a.z + (b.z - a.z) * a.t / (a.t - b.t)) * FT_PER_M;
   }
   return NaN;
+}
+
+// Text sounding (TwisterData style, minimal columns) for the current hour, surface to 500 mb
+function textSounding() {
+  const h = curHour(), hi = S.meta.hours.indexOf(h);
+  const { all } = soundingProfile(hi);
+  const rows = all.filter((r) => r.p >= 500).map((r) => {
+    const spd = Math.hypot(r.u, r.v);
+    const dir = isFinite(spd) ? (spd < 0.5 ? "—" : pad(Math.round(wdir(r.u, r.v)) % 360 || 360, 3)) : "–";
+    return `<tr><td>${r.sfc ? "<b>sfc</b> " : ""}${Math.round(r.z * FT_PER_M / 10) * 10}</td>` +
+      `<td>${isFinite(r.t) ? r.t.toFixed(1) : "–"}</td><td>${isFinite(r.td) ? r.td.toFixed(1) : "–"}</td>` +
+      `<td>${dir}</td><td>${isFinite(spd) ? Math.round(spd) : "–"}</td></tr>`;
+  }).join("");
+  const precise = !!S.meta.point16;
+  return `<div class="tx-head">${S.index.models[S.model].short} text sounding · <b>${fmtZ(validDate(h))}</b> (F${pad(h, 3)}, ${fmtLocal(validDate(h))} local)` +
+    ` · ${S.pdata.glat.toFixed(2)}, ${S.pdata.glon.toFixed(2)}</div>` +
+    `<table class="pt tx"><thead><tr><th>HGHT ft</th><th>TEMP °C</th><th>DWPT °C</th><th>DRCT</th><th>SKNT</th></tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="note">Surface (2 m / 10 m) first, then each model level to 500 mb. HGHT ft MSL; DRCT degrees true; SKNT knots. ` +
+    (precise ? `Temperatures are stored to 0.1 °C and winds to 0.2 kt, so the decimals and knots shown are real model values. Heights to the nearest 10 ft.`
+      : `<span class="warnnote">This run predates precise storage: values are rounded to about 0.4 °C and 1 kt.</span>`) +
+    ` Use the time slider or ← → to change hour.</div>`;
 }
 
 function surfaceTable() {
@@ -1082,8 +1135,9 @@ function soundingProfile(hi) {
     const z = s[`hgt_${p}`] ? s[`hgt_${p}`][hi] : NaN;
     if (!isFinite(t) || !isFinite(z)) continue;
     if (isFinite(psfc) ? p >= psfc - 2 : z < zs) continue;                            // below ground
-    const rh = s[`rh_${p}`][hi];
-    rows.push({ p, z, t, rh, td: dewpoint(t, rh), u: s[`u_${p}`][hi], v: s[`v_${p}`][hi] });
+    const rh = s[`rh_${p}`] ? s[`rh_${p}`][hi] : NaN;
+    const td = s[`td_${p}`] && isFinite(s[`td_${p}`][hi]) ? s[`td_${p}`][hi] : dewpoint(t, rh);
+    rows.push({ p, z, t, rh, td, u: s[`u_${p}`][hi], v: s[`v_${p}`][hi] });
   }
   rows.sort((a, b) => b.p - a.p);
   let sfc = null;
@@ -1533,7 +1587,7 @@ async function boot() {
     availableHours().forEach((h, i) => { const d = Math.abs(validDate(h).getTime() - Date.now()); if (d < bd) { bd = d; best = i; } });
     S.hourIdx = best; await render();
   }
-  if (hs.t && ["sounding", "table", "aloft"].includes(hs.t)) { S.tab = hs.t; syncTabs(); }
+  if (hs.t && ["sounding", "text", "table", "aloft"].includes(hs.t)) { S.tab = hs.t; syncTabs(); }
   if (hs.pt) { const [a, b] = hs.pt.split(",").map(Number); if (isFinite(a) && isFinite(b)) selectPoint(a, b, null); }
   // refresh run list periodically so a long-open page picks up new runs
   setInterval(async () => {

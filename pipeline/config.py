@@ -162,8 +162,17 @@ SFC_FIELDS = {
 FIELDS = dict(SFC_FIELDS)
 FIELDS.update(_level_fields())
 
-POINT_FIELDS = list(SFC_FIELDS.keys()) + [
-    f"{v}_{p}" for p in POINT_LEVELS for v in ("hgt", "t", "rh", "u", "v")]
+# Point (sounding/table) data comes in two parts:
+#  - PRECISE fields, stored as 16-bit fixed point (value * scale): temperature and
+#    dewpoint to 0.1 C, wind components to 0.2 kt. These drive the text sounding
+#    and Skew-T, where small differences matter (ridge soaring).
+#  - everything else, 8-bit as for maps (heights to ~10 ft, precip, ceiling...).
+PRECISE_SCALE = {"t": 10, "td": 10, "u": 5, "v": 5}
+POINT16_FIELDS = ["t2m", "td2m", "u10", "v10"] + [
+    f"{v}_{p}" for p in POINT_LEVELS for v in ("t", "td", "u", "v")]
+POINT16_SCALE = {f: PRECISE_SCALE[f.split("_")[0] if "_" in f else {"t2m": "t", "td2m": "td", "u10": "u", "v10": "v"}[f]]
+                 for f in POINT16_FIELDS}
+POINT_FIELDS = [f for f in SFC_FIELDS if f not in ("t2m", "td2m", "u10", "v10")] + [f"hgt_{p}" for p in POINT_LEVELS]
 _UNUSED_MAPS = {"t_250", "t_300", "rh_250"}     # no viewer product draws these
 MAP_FIELDS = [f for f in SFC_FIELDS if f != "hgtsfc"] + [
     f"{v}_{p}" for p in MAP_LEVELS for v in ("hgt", "t", "rh", "u", "v") if f"{v}_{p}" not in _UNUSED_MAPS]
@@ -191,7 +200,7 @@ RAW_REQUESTS = {
     "psfc":   [("PRES", r"surface")],
 }
 for _p in POINT_LEVELS:
-    for _k, _v in (("hgt", "HGT"), ("t", "TMP"), ("rh", "RH"), ("u", "UGRD"), ("v", "VGRD")):
+    for _k, _v in (("hgt", "HGT"), ("t", "TMP"), ("rh", "RH"), ("u", "UGRD"), ("v", "VGRD"), ("td", "DPT")):
         RAW_REQUESTS[f"{_k}_{_p}"] = [(_v, rf"{_p} mb")]
 
 # Time budget per pipeline invocation (seconds) before it stops starting new

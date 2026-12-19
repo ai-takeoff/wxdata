@@ -200,3 +200,11 @@ button.status:hover { background: var(--bar-ctl); }
 .about-runs tr { cursor: default; }
 .about-qr { display: flex; gap: 12px; align-items: center; }
 .about-qr img { image-rendering: pixelated; border: 1px solid var(--line); border-radius: 6px; flex: none; }
+
+.tx-head { font-size: 12px; color: var(--muted); padding: 8px 10px 4px; }
+table.tx { font-size: 14px; }
+table.tx td, table.tx th { padding: 4px 10px; }
+table.tx tr { cursor: default; }
+table.tx td:first-child { text-align: right; }
+@media (max-width: 820px) { table.tx { font-size: 13.5px; } table.tx td, table.tx th { padding: 3px 6px; } }
+table.pt thead th:first-child { background: #f0f3f7; }
