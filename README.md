@@ -10,6 +10,7 @@ forecasts anywhere you click.
 | **RRFS** (13 km) | NAM replacement | 00/06/12/18Z | hourly to 24 h, 3-hourly to 84 h |
 | **GFS** (0.25°) | long range | 00/06/12/18Z | 3-hourly to 120 h, 6-hourly to 240 h, 12-hourly to 384 h |
 | **RAP** (13 km) | short range | every hour | hourly to 21 h |
+| **ECMWF IFS** (0.25°) | medium range | 00/12Z | 3-hourly to 144 h, 6-hourly to 360 h |
 
 **Maps:** surface temperature, dewpoint and wind with MSLP; ceiling,
 visibility and freezing level; simulated radar, precipitation, precipitable
@@ -127,7 +128,7 @@ Other tools:
 
 ## Credits
 
-- Model data: NOAA / NCEP (public domain).
+- Model data: NOAA / NCEP (public domain); ECMWF open data, © ECMWF, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Basemap: © OpenStreetMap contributors, © CARTO.
 - Airports: OurAirports.
 

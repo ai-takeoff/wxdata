@@ -5,6 +5,14 @@ What changed, and why, in plain terms. Every change is also in the
 detailed message.
 
 ## 2026-12-19
+- **ECMWF added** (IFS, 0.25°, free open data under CC BY 4.0):
+  - 00Z and 12Z runs, every 3 h to day 6, then every 6 h to day 15.
+  - Maps, surface table, winds aloft and Skew-T.
+  - Limits of the free data: only 4 levels below 500 mb (1000/925/850/700),
+    and no ceiling, visibility or reflectivity. Those columns are hidden for
+    ECMWF, and its freezing level is taken from the sounding.
+  - Terrain height, which ECMWF doesn't publish, is derived from surface and
+    sea-level pressure.
 - **Installable app (PWA)** on Android, iPhone/iPad and desktop: app icon,
   full-screen window, opens offline to the last page shell.
 - **Favorite locations**: ☆ in a location's panel saves it; ★ next to the

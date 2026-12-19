@@ -84,7 +84,7 @@ def run_id(dt):
 
 def fmt_url(tmpl, dt, h):
     return tmpl.format(ymd=dt.strftime("%Y%m%d"), cc=dt.strftime("%H"),
-                       fff=f"{h:03d}", ff=f"{h:02d}")
+                       fff=f"{h:03d}", ff=f"{h:02d}", h=h)
 
 
 def write_json(path, obj):
@@ -210,7 +210,7 @@ def apcp_total(rw, h, url_for, entries_cache):
     msg = Message(raw)
     try:
         rg = rw.regridder(msg)
-        bucket = rg.apply(msg.values)
+        bucket = rg.apply(msg.values * e.get("scale", 1.0))
     finally:
         msg.release()
     if s == 0:
@@ -289,6 +289,9 @@ def process_hour(rw, h, url, entries, url_for):
             put("cape", rg.apply(nat["cape"]))
         if "pwat" in nat:
             put("pwat", rg.apply(nat["pwat"]))
+        if "hgtsfc" not in nat and {"psfc", "mslp", "t2m"} <= set(nat):
+            # no terrain field (ECMWF open data): hypsometric height from surface vs sea-level pressure
+            nat["hgtsfc"] = np.maximum(0.0, 287.05 * nat["t2m"] / 9.80665 * np.log(nat["mslp"] / nat["psfc"]))
         if "hgtsfc" in nat:
             put("hgtsfc", rg.apply(nat["hgtsfc"] * 3.28084))
 
@@ -515,7 +518,7 @@ def process_model(model, data_dir, work_dir, now, status):
     return changed
 
 
-PRUNE_ORDER = ["gfs", "rap", "rrfs"]   # whose older runs go first when the site is too big
+PRUNE_ORDER = ["ecmwf", "gfs", "rap", "rrfs"]   # whose older runs go first when the site is too big
 
 
 def enforce_size(data_dir, work_dir):

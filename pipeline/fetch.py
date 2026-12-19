@@ -64,12 +64,60 @@ def _get(url, headers=None, timeout=60, tries=4):
     raise IOError(f"failed after {tries} tries: {url}")
 
 
+def index_url(url):
+    """ECMWF open data uses <name>.index (JSON lines); NOAA uses <name>.grib2.idx (wgrib2 text)."""
+    if url.endswith("-fc.grib2"):
+        return url[: -len(".grib2")] + ".index"
+    return url + ".idx"
+
+
 def fetch_idx(url):
-    """Fetch and parse a wgrib2-style .idx file. Returns list of entries or None."""
-    r = _get(url + ".idx", timeout=30)
+    """Fetch and parse a GRIB index. Returns list of entries or None."""
+    r = _get(index_url(url), timeout=30)
     if r is None:
         return None
-    return parse_idx(r.text)
+    text = r.text
+    return parse_ecmwf_index(text) if text.lstrip().startswith("{") else parse_idx(text)
+
+
+# ECMWF parameter -> (wgrib2-style VAR, level, unit scale), so the rest of the
+# pipeline can treat ECMWF records exactly like NOAA ones.
+ECMWF_SFC = {
+    "2t": ("TMP", "2 m above ground"), "2d": ("DPT", "2 m above ground"),
+    "10u": ("UGRD", "10 m above ground"), "10v": ("VGRD", "10 m above ground"),
+    "msl": ("PRMSL", "mean sea level"), "sp": ("PRES", "surface"),
+    "mucape": ("CAPE", "surface"), "tcwv": ("PWAT", "entire atmosphere (considered as a single layer)"),
+    "tp": ("APCP", "surface"),
+}
+ECMWF_PL = {"gh": "HGT", "t": "TMP", "r": "RH", "u": "UGRD", "v": "VGRD"}
+
+
+def parse_ecmwf_index(text):
+    import json
+    entries = []
+    for n, line in enumerate(text.strip().splitlines(), 1):
+        try:
+            j = json.loads(line)
+        except ValueError:
+            continue
+        step = int(j.get("step", 0))
+        p, lt = j.get("param"), j.get("levtype")
+        if lt == "pl" and p in ECMWF_PL:
+            var, level = ECMWF_PL[p], f"{j.get('levelist')} mb"
+        elif lt == "sfc" and p in ECMWF_SFC:
+            var, level = ECMWF_SFC[p]
+        else:
+            continue
+        ftime = "anl" if step == 0 else f"{step} hour fcst"
+        e = dict(num=n, start=int(j["_offset"]), end=int(j["_offset"]) + int(j["_length"]) - 1,
+                 var=var, level=level, ftime=ftime, line=line)
+        if p == "tp":                      # total precip since start, in metres
+            if step == 0:
+                continue
+            e["ftime"] = f"0-{step} hour acc fcst"
+            e["scale"] = 1000.0
+        entries.append(e)
+    return entries
 
 
 def parse_idx(text):
@@ -166,7 +214,7 @@ def head_ok(url):
     """True if url.idx exists (cheap availability probe)."""
     try:
         _throttle(url)
-        r = session().head(url + ".idx", timeout=20, allow_redirects=True)
+        r = session().head(index_url(url), timeout=20, allow_redirects=True)
         return r.status_code == 200
     except requests.RequestException:
         return False

@@ -178,3 +178,5 @@ table.sl td:first-child { background: inherit; }
 .phead-btns { display: flex; align-items: flex-start; gap: 2px; }
 .icon.star { color: #b8860b; font-size: 22px; }
 .icon.star.on { color: #f59e0b; }
+
+.warnnote { color: var(--warn); }

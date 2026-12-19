@@ -262,7 +262,8 @@ map.getPane("labels").style.pointerEvents = "none";
 // Basemap: CARTO Positron (free key, restrict it to this site in CARTO's settings).
 // If CARTO refuses tiles, fall back to OpenStreetMap's standard tiles (no key).
 const CARTO_KEY = "cb1_5s1b_1_b29c223e1b781566c247e5df";
-const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | Data: NOAA/NCEP';
+const DATA_CREDIT = 'Data: NOAA/NCEP, <a href="https://www.ecmwf.int/en/forecasts/datasets/open-data">ECMWF</a> (CC BY 4.0)';
+const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a> | ' + DATA_CREDIT;
 const baseLayer = L.tileLayer(`https://basemaps.cartocdn.com/rastertiles/light_nolabels/{z}/{x}/{y}{r}.png?key=${CARTO_KEY}`, {
   attribution: ATTR, maxZoom: 19,
 }).addTo(map);
@@ -275,7 +276,7 @@ baseLayer.on("tileerror", () => {
   usingFallback = true;
   map.removeLayer(baseLayer); map.removeLayer(labelLayer);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Data: NOAA/NCEP',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | ' + DATA_CREDIT,
     maxZoom: 19, opacity: 0.55,
   }).addTo(map);
 });
@@ -762,7 +763,7 @@ function updateStatus() {
   else {
     const init = new Date(Date.UTC(+newest.run.slice(0, 4), +newest.run.slice(4, 6) - 1, +newest.run.slice(6, 8), +newest.run.slice(8, 10)));
     const age = (Date.now() - init.getTime()) / 3600e3;
-    const lim = S.model === "rap" ? [3, 6] : [9, 15];
+    const lim = S.model === "rap" ? [3, 6] : S.model === "ecmwf" ? [21, 30] : [9, 15];
     color = age <= lim[0] ? "var(--ok)" : age <= lim[1] ? "var(--warn)" : "var(--bad)";
     txt = `latest ${pad(init.getUTCHours())}Z run · ${age < 1 ? "<1" : Math.round(age)}h ago`;
     tip.push(`Newest ${info.short} run: ${newest.run} (${newest.available.length}/${newest.nhours} hours)`);
@@ -888,33 +889,52 @@ function dayCell(h, lastDay) {
   return { day, html: `${day === lastDay ? "" : `<span class="day">${day}</span> `}${pad(d.getUTCHours())}Z <span class="day">${hh}${ap}</span>` };
 }
 
+// lowest 0 °C level (ft MSL) from the sounding profile, for models without a freezing-level field
+function profileFreezing(hi) {
+  const { all } = soundingProfile(hi);
+  if (!all.length) return NaN;
+  if (all[0].t <= 0) return all[0].z * FT_PER_M;
+  for (let k = 0; k < all.length - 1; k++) {
+    const a = all[k], b = all[k + 1];
+    if (a.t > 0 && b.t <= 0) return (a.z + (b.z - a.z) * a.t / (a.t - b.t)) * FT_PER_M;
+  }
+  return NaN;
+}
+
 function surfaceTable() {
-  const s = S.pdata.series;
-  let rows = "", lastDay = "", prevA = 0;
+  const s = S.pdata.series, has = (f) => S.meta.present.includes(f);
+  let prevA = 0;
+  // columns are shown only when this model provides the field
+  const cols = [
+    { th: `<th title="2 m temperature / dewpoint">T/Td °C</th>`, td: (hi) => `${fmt.t(s.t2m[hi])}/${fmt.t(s.td2m ? s.td2m[hi] : NaN)}` },
+    { th: `<th title="10 m wind, degrees true / kt">Wind</th>`, td: (hi) => fmt.wind(s.u10[hi], s.v10[hi]) },
+    has("ceil") && { th: `<th title="Ceiling, ft AGL">Ceil ft</th>`, cat: true,
+      td: (hi) => { const c = s.ceil[hi]; return !isFinite(c) ? "–" : c >= 19000 ? "none" : Math.round(c / 100) * 100; } },
+    has("vis") && { th: `<th title="Visibility, statute miles">Vis SM</th>`, cat: true,
+      td: (hi) => { const v = s.vis[hi]; return !isFinite(v) ? "–" : v >= 9.9 ? "10+" : v < 1 ? v.toFixed(1) : Math.round(v * 2) / 2; } },
+    { th: `<th>MSLP</th>`, td: (hi) => (isFinite(s.mslp[hi]) ? s.mslp[hi].toFixed(0) : "–") },
+    has("apcp") && { th: `<th title="Precipitation since previous row, inches">Pcp in</th>`,
+      td: (hi) => { const a = s.apcp[hi]; const pr = isFinite(a) ? Math.max(0, a - prevA) * IN_PER_MM : NaN; if (isFinite(a)) prevA = a; return !isFinite(pr) ? "–" : pr < 0.005 ? "" : pr.toFixed(2); } },
+    has("refc") && { th: `<th title="Simulated composite reflectivity">dBZ</th>`,
+      td: (hi) => (isFinite(s.refc[hi]) && s.refc[hi] >= 5 ? Math.round(s.refc[hi]) : "") },
+    { th: `<th title="Lowest freezing level, ft MSL">Frz ft</th>`,
+      td: (hi) => { const f = has("frzl") ? s.frzl[hi] : profileFreezing(hi); return isFinite(f) ? Math.round(f / 100) * 100 : "–"; } },
+    has("cape") && { th: `<th title="${S.model === "ecmwf" ? "Most-unstable CAPE" : "Surface CAPE"}, J/kg">CAPE</th>`,
+      td: (hi) => (isFinite(s.cape[hi]) && s.cape[hi] >= 50 ? Math.round(s.cape[hi] / 10) * 10 : "") },
+  ].filter(Boolean);
+  let rows = "", lastDay = "";
   for (const { h, hi } of hourRows()) {
     const dc = dayCell(h, lastDay); lastDay = dc.day;
-    const ceil = s.ceil ? s.ceil[hi] : NaN, vis = s.vis ? s.vis[hi] : NaN;
-    const cat = catClass(ceil < 19000 ? ceil : NaN, vis);
-    const a = s.apcp ? s.apcp[hi] : NaN;
-    const pr = isFinite(a) ? Math.max(0, a - prevA) * IN_PER_MM : NaN;
-    if (isFinite(a)) prevA = a;
-    rows += `<tr data-h="${h}"><td>${dc.html}</td>` +
-      `<td>${fmt.t(s.t2m[hi])}/${fmt.t(s.td2m ? s.td2m[hi] : NaN)}</td>` +
-      `<td>${fmt.wind(s.u10[hi], s.v10[hi])}</td>` +
-      `<td class="${cat}">${!isFinite(ceil) ? "–" : ceil >= 19000 ? "none" : Math.round(ceil / 100) * 100}</td>` +
-      `<td class="${cat}">${!isFinite(vis) ? "–" : vis >= 9.9 ? "10+" : vis < 1 ? vis.toFixed(1) : Math.round(vis * 2) / 2}</td>` +
-      `<td>${isFinite(s.mslp[hi]) ? s.mslp[hi].toFixed(0) : "–"}</td>` +
-      `<td>${!isFinite(pr) ? "–" : pr < 0.005 ? "" : pr.toFixed(2)}</td>` +
-      `<td>${s.refc && isFinite(s.refc[hi]) && s.refc[hi] >= 5 ? Math.round(s.refc[hi]) : ""}</td>` +
-      `<td>${s.frzl && isFinite(s.frzl[hi]) ? Math.round(s.frzl[hi] / 100) * 100 : "–"}</td>` +
-      `<td>${s.cape && isFinite(s.cape[hi]) && s.cape[hi] >= 50 ? Math.round(s.cape[hi] / 10) * 10 : ""}</td></tr>`;
+    const cat = catClass(s.ceil && s.ceil[hi] < 19000 ? s.ceil[hi] : NaN, s.vis ? s.vis[hi] : NaN);
+    rows += `<tr data-h="${h}"><td>${dc.html}</td>` + cols.map((c) => `<td class="${c.cat ? cat : ""}">${c.td(hi)}</td>`).join("") + `</tr>`;
   }
-  return `<table class="pt"><thead><tr><th>Valid</th><th title="2 m temperature / dewpoint">T/Td °C</th><th title="10 m wind, degrees true / kt">Wind</th>` +
-    `<th title="Ceiling, ft AGL">Ceil ft</th><th title="Visibility, statute miles">Vis SM</th><th>MSLP</th>` +
-    `<th title="Precipitation since previous row, inches">Pcp in</th><th title="Simulated composite reflectivity">dBZ</th>` +
-    `<th title="Freezing level, ft MSL">Frz ft</th><th>CAPE</th></tr></thead><tbody>${rows}</tbody></table>` +
-    `<div class="note">Times: UTC and your local time. Ceiling/visibility colors: <span class="cat-mvfr">MVFR</span>, <span class="cat-ifr">IFR</span>, <span class="cat-lifr">LIFR</span>. ` +
-    `Values are raw model output at the nearest ${S.meta.point_grid.res}° grid point${S.meta.ceil_ref ? ` (ceiling from ${S.meta.ceil_ref})` : ""}.</div>`;
+  const notes = [`Times: UTC and your local time.`];
+  if (has("ceil") || has("vis")) notes.push(`Ceiling/visibility colors: <span class="cat-mvfr">MVFR</span>, <span class="cat-ifr">IFR</span>, <span class="cat-lifr">LIFR</span>.`);
+  else notes.push(`${S.index.models[S.model].short} free data has no ceiling, visibility or reflectivity.`);
+  if (!has("frzl")) notes.push(`Freezing level is taken from the model sounding.`);
+  notes.push(`Values are raw model output at the nearest ${S.meta.point_grid.res}° grid point${S.meta.ceil_ref ? ` (ceiling from ${S.meta.ceil_ref})` : ""}.`);
+  return `<table class="pt"><thead><tr><th>Valid</th>${cols.map((c) => c.th).join("")}</tr></thead><tbody>${rows}</tbody></table>` +
+    `<div class="note">${notes.join(" ")}</div>`;
 }
 
 const FD_ALTS = [3000, 6000, 9000, 12000, 18000, 24000, 30000, 34000, 39000];
@@ -1229,6 +1249,7 @@ function drawSkewT(hoverY) {
       bits.push(parcel.cape < 10 ? "no surface-based instability"
         : `surface CAPE ${Math.round(parcel.cape / 10) * 10} J/kg` + (parcel.cin < -10 ? `, CIN ${Math.max(-999, Math.round(parcel.cin / 10) * 10)}` : ""));
     }
+    if (S.model === "ecmwf") bits.push(`<span class="warnnote">ECMWF free data has few low levels (1000, 925, 850, 700 mb), so shallow layers are smoothed out; use RRFS for low-level detail</span>`);
     note.innerHTML = bits.join(" · ") +
       `<div class="legend-row"><span style="color:#dc2626">━ temperature</span><span style="color:#16a34a">━ dewpoint</span>` +
       `<span style="color:#f59e0b">┅ surface parcel</span><span><i class="swatch cloud"></i>cloud likely (RH ≥ 90%)</span>` +

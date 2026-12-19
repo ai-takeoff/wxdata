@@ -137,8 +137,43 @@ class SplitWriter:
         self.sfc.close(self.path2)
 
 
+class EcmwfWriter(Writer):
+    """ECMWF open-data layout: one GRIB2 per step plus a JSON-lines .index."""
+    SFC = {("TMP", "2 m above ground"): "2t", ("DPT", "2 m above ground"): "2d",
+           ("UGRD", "10 m above ground"): "10u", ("VGRD", "10 m above ground"): "10v",
+           ("PRMSL", "mean sea level"): "msl", ("PRES", "surface"): "sp", ("CAPE", "surface"): "mucape",
+           ("PWAT", "entire atmosphere (considered as a single layer)"): "tcwv"}
+    PL = {"HGT": "gh", "TMP": "t", "RH": "r", "UGRD": "u", "VGRD": "v"}
+    PL_LEVELS = {1000, 925, 850, 700, 600, 500, 400, 300, 250, 200}
+
+    def add(self, var, level, values, ftime=None):
+        if level.endswith(" mb"):
+            p = int(level.split()[0])
+            if p not in self.PL_LEVELS or var not in self.PL:
+                return
+            meta = dict(levtype="pl", levelist=str(p), param=self.PL[var])
+        elif var == "APCP":
+            if not (ftime or "").startswith("0-"):
+                return
+            meta = dict(levtype="sfc", param="tp")
+            values = np.asarray(values) / 1000.0                   # metres
+        elif (var, level) in self.SFC:
+            meta = dict(levtype="sfc", param=self.SFC[(var, level)])
+        else:
+            return                                                  # not in ECMWF open data
+        off = self.f.tell()
+        super().add(var, level, values, ftime)
+        self.idx[-1] = dict(step=str(self.h), _offset=off, _length=self.f.tell() - off, **meta)
+
+    def close(self, path):
+        import json
+        self.f.close()
+        with open(path[: -len(".grib2")] + ".index", "w") as f:
+            f.write("\n".join(json.dumps(x) for x in self.idx) + "\n")
+
+
 def make_writer(model, path, tmpl, run, h):
-    return (SplitWriter if model == "rrfs" else Writer)(path, tmpl, run, h)
+    return {"rrfs": SplitWriter, "ecmwf": EcmwfWriter}.get(model, Writer)(path, tmpl, run, h)
 
 
 def write_model(model, path, tmpl, run, h):
@@ -161,8 +196,11 @@ def write_model(model, path, tmpl, run, h):
         w.add("DPT", "2 m above ground", 278 - 0.8 * (lat - 35))
     w.add("UGRD", "10 m above ground", ug * 0.3)
     w.add("VGRD", "10 m above ground", vg * 0.3)
-    mslname = {"rrfs": "MSLET", "gfs": "PRMSL", "rap": "MSLMA"}[model]
-    w.add(mslname, "mean sea level", 101325 + 1500 * np.sin(np.radians(lon * 3)))
+    mslname = {"rrfs": "MSLET", "gfs": "PRMSL", "rap": "MSLMA", "ecmwf": "PRMSL"}[model]
+    msl = 101325 + 1500 * np.sin(np.radians(lon * 3))
+    w.add(mslname, "mean sea level", msl)
+    if model == "ecmwf":
+        w.add("PRES", "surface", msl * np.exp(-9.80665 * zs / (287.05 * (288 - 0.8 * (lat - 35)))))
     w.add("HGT", "surface", zs)
     w.add("REFC", "entire atmosphere", np.where(lon > -90, 35.0, -20.0))
     w.add("VIS", "surface", np.where(lat > 45, 3000.0, 24000.0))
@@ -207,7 +245,9 @@ def write_realistic(model, path, tmpl, run, h, lat, lon, a):
     u, v = rot(d["u10"], d["v10"])
     w.add("UGRD", "10 m above ground", u)
     w.add("VGRD", "10 m above ground", v)
-    w.add({"rrfs": "MSLET", "gfs": "PRMSL", "rap": "MSLMA"}[model], "mean sea level", d["mslp"])
+    w.add({"rrfs": "MSLET", "gfs": "PRMSL", "rap": "MSLMA", "ecmwf": "PRMSL"}[model], "mean sea level", d["mslp"])
+    if model == "ecmwf":
+        w.add("PRES", "surface", d["mslp"] * np.exp(-9.80665 * zs / (287.05 * d["t2m"])))
     w.add("HGT", "surface", zs)
     w.add("REFC", "entire atmosphere", d["refc"])
     w.add("VIS", "surface", d["vis"])
@@ -242,12 +282,14 @@ def main():
     rrfs_t = lambert_template(330, 170, 26000, 18.0, 233.0)
     rap_t = lambert_template(451, 337, 13545, 16.281, 233.862)
     gfs_t = latlon_template(0.25)
-    for model, tmpl in (("rrfs", rrfs_t), ("rap", rap_t), ("gfs", gfs_t)):
+    for model, tmpl in (("rrfs", rrfs_t), ("rap", rap_t), ("gfs", gfs_t), ("ecmwf", gfs_t)):
         for h in hours:
             if model == "rrfs":
                 d = f"{out}/rrfs/rrfs.{ymd}/{cc}"; fn = f"rrfs.t{cc}z.prslev.13km.f{h:03d}.na.grib2"
             elif model == "gfs":
                 d = f"{out}/gfs/gfs.{ymd}/{cc}/atmos"; fn = f"gfs.t{cc}z.pgrb2.0p25.f{h:03d}"
+            elif model == "ecmwf":
+                d = f"{out}/ecmwf/{ymd}/{cc}z/ifs/0p25/oper"; fn = f"{ymd}{cc}0000-{h}h-oper-fc.grib2"
             else:
                 d = f"{out}/rap/rap.{ymd}"; fn = f"rap.t{cc}z.awp130pgrbf{h:02d}.grib2"
             os.makedirs(d, exist_ok=True)

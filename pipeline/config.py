@@ -66,10 +66,22 @@ MODELS = {
         cycle_step=1, lookback=6,
         map_res=0.125,
     ),
+    "ecmwf": dict(
+        label="ECMWF IFS (medium range, CC BY 4.0)",
+        short="ECMWF",
+        sources=[
+            "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/{ymd}/{cc}z/ifs/0p25/oper/{ymd}{cc}0000-{h}h-oper-fc.grib2",
+            "https://data.ecmwf.int/forecasts/{ymd}/{cc}z/ifs/0p25/oper/{ymd}{cc}0000-{h}h-oper-fc.grib2",
+        ],
+        # 00Z/12Z runs: every 3 h to day 6, every 6 h to day 15
+        hours=list(range(0, 145, 3)) + list(range(150, 361, 6)),
+        cycle_step=12, lookback=36,
+        map_res=0.25,
+    ),
 }
 
-MODEL_ORDER = ["rrfs", "gfs", "rap"]          # display order
-PROCESS_ORDER = ["rrfs", "rap", "gfs"]        # processing priority (GFS is the largest)
+MODEL_ORDER = ["rrfs", "gfs", "ecmwf", "rap"]   # display order
+PROCESS_ORDER = ["rrfs", "rap", "gfs", "ecmwf"]   # processing priority (largest last)
 
 
 def hours_for(model):
@@ -176,6 +188,7 @@ RAW_REQUESTS = {
     "cape":   [("CAPE", r"surface")],
     "pwat":   [("PWAT", r"entire atmosphere.*")],
     "hgtsfc": [("HGT", r"surface")],
+    "psfc":   [("PRES", r"surface")],
 }
 for _p in POINT_LEVELS:
     for _k, _v in (("hgt", "HGT"), ("t", "TMP"), ("rh", "RH"), ("u", "UGRD"), ("v", "VGRD")):
