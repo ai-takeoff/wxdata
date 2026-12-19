@@ -22,9 +22,21 @@ code, or name) or `lat,lon`. You get three views:
 - **Winds aloft:** FD-style table at 3,000 ft through FL390.
 - **Sounding:** a Skew-T.
 
-## Install on a phone (Android)
+## Install the app (phone, tablet or computer)
 
-The site is an installable web app (PWA). Open it in Chrome, then use the menu ⋮ → **Install app** (or **Add to Home screen**). It gets its own icon, opens full-screen, and updates itself automatically.
+The site is an installable web app (PWA): one version for every device. It adapts its layout to the screen size, gets its own icon, opens in its own window, and updates itself.
+
+<img src="docs/qr.png" alt="QR code for https://ai-takeoff.github.io/wxdata/" width="180">
+
+Scan the QR code, or open **https://ai-takeoff.github.io/wxdata/**, then:
+
+| Device | How to install |
+|---|---|
+| Android | In **Chrome**: menu ⋮ → **Install app** (or **Add to Home screen**) |
+| iPhone / iPad | In **Safari**: Share button → **Add to Home Screen** |
+| Windows / Mac / Linux | In **Chrome** or **Edge**: install icon at the right end of the address bar (or menu → **Install WxData**) |
+
+Installing is always a manual tap on the device; a QR code or link can only open the page. Nobody needs a GitHub account to use the site; share the link or QR code freely.
 
 **Favorites:** open any location and tap ☆ in its panel. The ★ button next to the search box lists saved locations; tapping one opens its sounding. Favorites are stored on each device.
 
@@ -97,6 +109,10 @@ WX_SOURCES_RRFS="https://nomads.ncep.noaa.gov/pub/data/nccf/com/rrfs/prod/rrfs.{
 ```
 
 Map products, color scales and units are defined near the top of `site/app.js`, in `PRODUCTS` and `CMAPS`.
+
+## Change history
+
+See [CHANGELOG.md](CHANGELOG.md) for a summary of what changed and why, and the [commit log](https://github.com/ai-takeoff/wxdata/commits/main) for every change in detail.
 
 ## Development
 
