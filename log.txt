@@ -1,0 +1,20 @@
+2027-01-02 16:49:16,425 INFO process: rap 2027010216 f000 done in 8.6s
+2027-01-02 16:49:24,495 INFO process: rap 2027010216 f001 done in 7.9s
+2027-01-02 16:49:32,278 INFO process: rap 2027010216 f002 done in 7.7s
+2027-01-02 16:49:40,113 INFO process: rap 2027010216 f003 done in 7.8s
+2027-01-02 16:49:47,999 INFO process: rap 2027010216 f004 done in 7.8s
+2027-01-02 16:49:55,774 INFO process: rap 2027010216 f005 done in 7.7s
+2027-01-02 16:50:08,279 INFO process: rap 2027010216 f006 done in 12.1s
+2027-01-02 16:50:16,226 INFO process: rap 2027010216 f007 done in 7.7s
+2027-01-02 16:50:24,186 INFO process: rap 2027010216 f008 done in 7.9s
+2027-01-02 16:50:37,865 INFO process: rap 2027010216 f010 done in 12.8s
+2027-01-02 16:50:45,779 INFO process: rap 2027010216 f011 done in 7.7s
+2027-01-02 16:50:59,453 INFO process: rap 2027010216 f013 done in 12.9s
+2027-01-02 16:51:12,690 INFO process: rap 2027010216 f014 done in 12.8s
+2027-01-02 16:51:46,986 INFO process: gfs 2027010212 f252 done in 3.3s
+2027-01-02 16:51:49,869 INFO process: gfs 2027010212 f264 done in 2.8s
+2027-01-02 16:51:52,699 INFO process: gfs 2027010212 f276 done in 2.7s
+2027-01-02 16:51:55,499 INFO process: gfs 2027010212 f288 done in 2.7s
+2027-01-02 16:51:58,379 INFO process: gfs 2027010212 f300 done in 2.8s
+2027-01-02 16:53:19,294 INFO process: data size 879.5 MB, changed=True
+CHANGED=true

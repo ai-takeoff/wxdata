@@ -1,0 +1,9 @@
+run: 1731 (workflow_dispatch)  2027-01-02T16:54Z
+pipeline: success  deploy: success/skipped
+data size: 867M
+136M	/home/runner/work/wxdata/wxdata/state/data/ecmwf/2027010200
+192M	/home/runner/work/wxdata/wxdata/state/data/gfs/2027010206
+178M	/home/runner/work/wxdata/wxdata/state/data/gfs/2027010212
+78M	/home/runner/work/wxdata/wxdata/state/data/rap/2027010215
+51M	/home/runner/work/wxdata/wxdata/state/data/rap/2027010216
+234M	/home/runner/work/wxdata/wxdata/state/data/rrfs/2027010212
